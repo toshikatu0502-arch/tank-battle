@@ -69,7 +69,7 @@
 </head>
 <body>
   <div id="sidebar">
-    <h3 style="margin: 0 0 2px 0; font-size: 14px; color: #64d2ff;">TANK BATTLE（オート照準）</h3>
+    <h3 style="margin: 0 0 2px 0; font-size: 14px; color: #64d2ff;">TANK BATTLE（撃ち合い強化版）</h3>
     <div id="qrcode"></div>
     <p id="status" style="font-size: 10px; color: #7f97ad; margin: 2px 0;">ID発行中...</p>
 
@@ -156,11 +156,13 @@
     const DASH_MULT = 2.0;
     const DASH_DURATION_MS = 240;
     const DASH_COOLDOWN_MS = 1600;
-    const FIRE_COOLDOWN_MS = 380;
-    const MAX_ACTIVE_BULLETS_PER_PLAYER = 4;
+    const FIRE_COOLDOWN_MS = 300;
+    const LASER_COOLDOWN_MS = 1200;
+    const MAX_ACTIVE_BULLETS_PER_PLAYER = 5;
 
     const players = {};
     const bullets = [];
+    const lasers = [];
     const explosions = [];
     const particles = [];
     const killLogs = [];
@@ -188,6 +190,7 @@
     }
     window.addEventListener('resize', resizeCanvas);
 
+    // 障害物生成（頑丈な壁＋3発で壊れるブロック）
     function buildObstacles() {
       const w = canvas.width;
       const h = canvas.height;
@@ -196,42 +199,53 @@
       const fw = Math.max(300, w - WALL_PAD * 2);
       const fh = Math.max(200, h - WALL_PAD * 2);
 
-      const rect = (rx, ry, rw, rh) => ({
-        x: fx + fw * rx,
-        y: fy + fh * ry,
-        w: fw * rw,
-        h: fh * rh
+      const solid = (rx, ry, rw, rh) => ({
+        x: fx + fw * rx, y: fy + fh * ry, w: fw * rw, h: fh * rh,
+        destructible: false, hp: 999, maxHp: 999, hitFlash: 0
+      });
+      const weak = (rx, ry, rw, rh) => ({
+        x: fx + fw * rx, y: fy + fh * ry, w: fw * rw, h: fh * rh,
+        destructible: true, hp: 3, maxHp: 3, hitFlash: 0
       });
 
       if (currentMap === 'arena') {
         obstacles = [
-          rect(0.24, 0.14, 0.035, 0.34),
-          rect(0.54, 0.17, 0.16, 0.055),
-          rect(0.39, 0.42, 0.23, 0.14),
-          rect(0.73, 0.48, 0.035, 0.34),
-          rect(0.32, 0.74, 0.15, 0.055)
+          solid(0.24, 0.14, 0.035, 0.34),
+          weak(0.54, 0.17, 0.16, 0.055),
+          solid(0.39, 0.42, 0.23, 0.14),
+          solid(0.73, 0.48, 0.035, 0.34),
+          weak(0.32, 0.74, 0.15, 0.055),
+          weak(0.24, 0.52, 0.035, 0.18),
+          weak(0.73, 0.26, 0.035, 0.18)
         ];
       } else if (currentMap === 'cross') {
         obstacles = [
-          rect(0.47, 0.18, 0.06, 0.24),
-          rect(0.47, 0.58, 0.06, 0.24),
-          rect(0.20, 0.46, 0.20, 0.08),
-          rect(0.60, 0.46, 0.20, 0.08),
-          rect(0.14, 0.14, 0.08, 0.08),
-          rect(0.78, 0.78, 0.08, 0.08)
+          solid(0.47, 0.14, 0.06, 0.22),
+          solid(0.47, 0.64, 0.06, 0.22),
+          solid(0.18, 0.46, 0.20, 0.08),
+          solid(0.62, 0.46, 0.20, 0.08),
+          weak(0.45, 0.44, 0.10, 0.12),
+          weak(0.16, 0.16, 0.08, 0.08),
+          weak(0.76, 0.76, 0.08, 0.08),
+          weak(0.76, 0.16, 0.08, 0.08),
+          weak(0.16, 0.76, 0.08, 0.08)
         ];
       } else if (currentMap === 'pillars') {
         obstacles = [
-          rect(0.22, 0.22, 0.08, 0.12),
-          rect(0.70, 0.22, 0.08, 0.12),
-          rect(0.22, 0.66, 0.08, 0.12),
-          rect(0.70, 0.66, 0.08, 0.12),
-          rect(0.45, 0.43, 0.10, 0.14)
+          solid(0.22, 0.22, 0.08, 0.12),
+          solid(0.70, 0.22, 0.08, 0.12),
+          solid(0.22, 0.66, 0.08, 0.12),
+          solid(0.70, 0.66, 0.08, 0.12),
+          weak(0.45, 0.43, 0.10, 0.14),
+          weak(0.45, 0.18, 0.10, 0.07),
+          weak(0.45, 0.75, 0.10, 0.07)
         ];
       } else {
         obstacles = [
-          rect(0.32, 0.46, 0.12, 0.08),
-          rect(0.56, 0.46, 0.12, 0.08)
+          weak(0.30, 0.44, 0.10, 0.12),
+          weak(0.60, 0.44, 0.10, 0.12),
+          weak(0.46, 0.25, 0.08, 0.08),
+          weak(0.46, 0.67, 0.08, 0.08)
         ];
       }
     }
@@ -240,6 +254,7 @@
       currentMap = document.getElementById('map-select').value;
       buildObstacles();
       bullets.length = 0;
+      lasers.length = 0;
       Object.values(players).forEach(p => {
         const pos = findSafeSpawn(p.id);
         p.x = pos.x;
@@ -311,16 +326,18 @@
         targetId: null,
         inputX: 0,
         inputY: 0,
-        firing: false,
+        chargeRatio: 0,
         life: initialLife,
         kills: 0,
         alive: true,
         lastFireTime: 0,
+        lastLaserTime: 0,
         dashUntil: 0,
         lastDashTime: 0,
         invulnUntil: 0,
         cpuChangeDirAt: 0,
-        cpuStrafeDir: Math.random() < 0.5 ? 1 : -1
+        cpuStrafeDir: Math.random() < 0.5 ? 1 : -1,
+        cpuChargeStart: 0
       };
     }
 
@@ -357,9 +374,8 @@
 
     function updateSettings() {
       const t = parseFloat(document.getElementById('tank-speed-input').value);
-      if (!isNaN(t) && t >= 0.5) {
-        tankSpeed = Math.max(0.5, Math.min(10, t));
-      }
+      if (!isNaN(t) && t >= 0.5) tankSpeed = Math.max(0.5, Math.min(10, t));
+
       const s = parseFloat(document.getElementById('bullet-speed-input').value);
       if (!isNaN(s) && s >= 2) {
         bulletSpeed = Math.max(2, Math.min(20, s));
@@ -372,9 +388,7 @@
         });
       }
       const b = parseInt(document.getElementById('bounce-input').value, 10);
-      if (!isNaN(b)) {
-        maxBounces = Math.max(0, Math.min(6, b));
-      }
+      if (!isNaN(b)) maxBounces = Math.max(0, Math.min(6, b));
     }
 
     function startGame() {
@@ -391,7 +405,9 @@
         return;
       }
 
+      buildObstacles(); // 壊れたブロックをすべて復活
       bullets.length = 0;
+      lasers.length = 0;
       explosions.length = 0;
       particles.length = 0;
       killLogs.length = 0;
@@ -401,6 +417,8 @@
         p.life = initialLife;
         p.kills = 0;
         p.alive = true;
+        p.chargeRatio = 0;
+        p.cpuChargeStart = 0;
         p.dashUntil = 0;
         p.lastDashTime = 0;
         p.invulnUntil = now + 1200;
@@ -433,9 +451,7 @@
 
     peer.on('connection', (conn) => {
       const p = createPlayerObj(conn.peer, conn, false);
-      if (gameState === 'playing') {
-        p.invulnUntil = Date.now() + 1500;
-      }
+      if (gameState === 'playing') p.invulnUntil = Date.now() + 1500;
       players[conn.peer] = p;
 
       const humans = Object.values(players).filter(pl => !pl.isCpu);
@@ -461,12 +477,15 @@
         if (data.type === 'state') {
           pl.inputX = Math.max(-1, Math.min(1, data.vx || 0));
           pl.inputY = Math.max(-1, Math.min(1, data.vy || 0));
-          pl.firing = !!data.firing;
+          pl.chargeRatio = Math.max(0, Math.min(1, data.chargeRatio || 0));
           if (Math.hypot(pl.inputX, pl.inputY) > 0.12) {
             pl.bodyAngle = Math.atan2(pl.inputY, pl.inputX);
           }
         } else if (data.type === 'fire') {
           tryFire(pl);
+        } else if (data.type === 'charge_fire') {
+          pl.chargeRatio = 0;
+          tryFireLaser(pl);
         } else if (data.type === 'dash') {
           const now = Date.now();
           if (now - pl.lastDashTime >= DASH_COOLDOWN_MS) {
@@ -511,12 +530,10 @@
       });
     }
 
-    // 直線距離が最も近い敵を探して砲塔を自動で合わせる
     function updateAutoAim(alivePlayers) {
       alivePlayers.forEach(p => {
         let nearest = null;
         let minDist = Infinity;
-
         for (const other of alivePlayers) {
           if (other.id === p.id) continue;
           const dist = Math.hypot(other.x - p.x, other.y - p.y);
@@ -525,7 +542,6 @@
             nearest = other;
           }
         }
-
         if (nearest) {
           p.targetId = nearest.id;
           p.turretAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
@@ -536,6 +552,73 @@
       });
     }
 
+    // タンクへのダメージ共通処理
+    function applyDamage(victim, attacker, hitX, hitY, effectColor) {
+      const now = Date.now();
+      victim.life = Math.max(0, victim.life - 1);
+      victim.invulnUntil = now + 700;
+
+      if (attacker && attacker.conn && attacker.conn.open) {
+        attacker.conn.send({ type: 'hit' });
+      }
+
+      if (victim.life <= 0) {
+        victim.alive = false;
+        victim.chargeRatio = 0;
+        spawnExplosion(victim.x, victim.y, victim.color, true);
+        if (attacker) {
+          attacker.kills++;
+          const aName = attacker.isCpu ? `CPU(P${attacker.num})` : `P${attacker.num}`;
+          const vName = victim.isCpu ? `CPU(P${victim.num})` : `P${victim.num}`;
+          killLogs.unshift({ text: `${aName} ✕ ${vName}`, color: attacker.color, timer: 180 });
+          if (killLogs.length > 4) killLogs.pop();
+        }
+        if (victim.conn && victim.conn.open) {
+          victim.conn.send({ type: 'dead' });
+        }
+      } else {
+        spawnExplosion(hitX, hitY, effectColor, false);
+        if (victim.conn && victim.conn.open) {
+          victim.conn.send({ type: 'damage', life: victim.life });
+        }
+      }
+
+      updatePlayerList();
+      checkWinCondition();
+    }
+
+    // ブロック破壊エフェクト
+    function spawnBlockBreak(ob) {
+      const cx = ob.x + ob.w / 2;
+      const cy = ob.y + ob.h / 2;
+      for (let i = 0; i < 18; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.5 + Math.random() * 4.5;
+        particles.push({
+          x: ob.x + Math.random() * ob.w,
+          y: ob.y + Math.random() * ob.h,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          color: i % 2 === 0 ? '#ff9f1a' : '#7f8c8d',
+          life: 26, maxLife: 26, size: 3.5 + Math.random() * 2
+        });
+      }
+      explosions.push({ x: cx, y: cy, color: '#ff9f1a', r: 8, maxR: 42, life: 18, maxLife: 18, big: false });
+      shakeTimer = Math.max(shakeTimer, 6);
+    }
+
+    function damageObstacle(ob, amount = 1) {
+      if (!ob.destructible) return false;
+      ob.hp -= amount;
+      ob.hitFlash = 8;
+      if (ob.hp <= 0) {
+        spawnBlockBreak(ob);
+        return true; // 破壊された
+      }
+      return false;
+    }
+
+    // 通常弾発射
     function tryFire(p) {
       if (gameState !== 'playing' || !p.alive) return;
       const now = Date.now();
@@ -569,6 +652,131 @@
           x: bx, y: by,
           vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
           color: '#fff', life: 10, maxLife: 10, size: 2.5
+        });
+      }
+    }
+
+    // チャージ貫通レーザー発射（頑丈な壁を1枚貫通・脆い壁は一撃破壊・敵弾を消去）
+    function tryFireLaser(p) {
+      if (gameState !== 'playing' || !p.alive) return;
+      const now = Date.now();
+      if (now - p.lastLaserTime < LASER_COOLDOWN_MS) return;
+      p.lastLaserTime = now;
+
+      const angle = p.turretAngle;
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      const startX = p.x + dx * (TANK_RADIUS + 8);
+      const startY = p.y + dy * (TANK_RADIUS + 8);
+
+      let curX = startX;
+      let curY = startY;
+      const step = 4;
+      const maxSteps = 500;
+
+      let piercedSolidCount = 0;
+      let currentSolidOb = null;
+      const hitPlayers = new Set();
+      const destroyedObs = new Set();
+
+      for (let s = 0; s < maxSteps; s++) {
+        curX += dx * step;
+        curY += dy * step;
+
+        // 外壁に到達したら終了
+        if (
+          curX <= WALL_PAD || curX >= canvas.width - WALL_PAD ||
+          curY <= WALL_PAD || curY >= canvas.height - WALL_PAD
+        ) {
+          break;
+        }
+
+        // 障害物との交差判定
+        let insideSolid = null;
+        for (const ob of obstacles) {
+          if (destroyedObs.has(ob)) continue;
+          if (curX >= ob.x && curX <= ob.x + ob.w && curY >= ob.y && curY <= ob.y + ob.h) {
+            if (ob.destructible) {
+              // 破壊可能ブロックは一撃破壊して貫通
+              damageObstacle(ob, 99);
+              destroyedObs.add(ob);
+            } else {
+              insideSolid = ob;
+            }
+            break;
+          }
+        }
+
+        if (insideSolid) {
+          if (currentSolidOb !== insideSolid) {
+            // 新しい頑丈な壁に入った
+            if (piercedSolidCount >= 1) {
+              // 2枚目の壁で停止
+              break;
+            }
+            currentSolidOb = insideSolid;
+            piercedSolidCount++;
+            // 貫通スパーク
+            for (let k = 0; k < 8; k++) {
+              const ang = Math.random() * Math.PI * 2;
+              particles.push({
+                x: curX, y: curY,
+                vx: Math.cos(ang) * 3.5, vy: Math.sin(ang) * 3.5,
+                color: '#ffffff', life: 16, maxLife: 16, size: 2.5
+              });
+            }
+          }
+        } else {
+          currentSolidOb = null;
+        }
+
+        // レーザー軌道上の敵弾をかき消す
+        for (let bi = bullets.length - 1; bi >= 0; bi--) {
+          const b = bullets[bi];
+          if (b.ownerId === p.id) continue;
+          if (Math.hypot(b.x - curX, b.y - curY) < 14) {
+            spawnClashSparks(b.x, b.y);
+            bullets.splice(bi, 1);
+          }
+        }
+
+        // 敵タンクへの命中判定
+        for (const target of Object.values(players)) {
+          if (!target.alive || target.id === p.id || hitPlayers.has(target.id)) continue;
+          if (now < target.invulnUntil) continue;
+          if (Math.hypot(target.x - curX, target.y - curY) < TANK_RADIUS + 8) {
+            hitPlayers.add(target.id);
+            applyDamage(target, p, curX, curY, p.color);
+          }
+        }
+      }
+
+      // 破壊されたブロックを配列から除去
+      if (destroyedObs.size > 0) {
+        obstacles = obstacles.filter(ob => !destroyedObs.has(ob));
+      }
+
+      // レーザー残像エフェクト登録
+      lasers.push({
+        x1: startX, y1: startY,
+        x2: curX, y2: curY,
+        color: p.color,
+        life: 24, maxLife: 24
+      });
+      shakeTimer = Math.max(shakeTimer, 7);
+    }
+
+    // 弾同士の相殺スパーク
+    function spawnClashSparks(x, y) {
+      explosions.push({ x, y, color: '#ffffff', r: 4, maxR: 22, life: 12, maxLife: 12, big: false });
+      for (let i = 0; i < 10; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.5 + Math.random() * 3.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+          color: i % 2 === 0 ? '#ffffff' : '#ffd32a',
+          life: 14, maxLife: 14, size: 2.2
         });
       }
     }
@@ -658,7 +866,7 @@
           }
         }
         if (!target) {
-          p.inputX = 0; p.inputY = 0; p.firing = false;
+          p.inputX = 0; p.inputY = 0; p.chargeRatio = 0;
           return;
         }
 
@@ -727,8 +935,20 @@
           p.inputX = 0; p.inputY = 0;
         }
 
-        if (Math.random() < 0.045) {
-          tryFire(p);
+        // CPUも時々チャージ貫通レーザーを使う
+        if (p.cpuChargeStart > 0) {
+          p.chargeRatio = Math.min(1, (now - p.cpuChargeStart) / 1000);
+          if (p.chargeRatio >= 1) {
+            p.cpuChargeStart = 0;
+            p.chargeRatio = 0;
+            tryFireLaser(p);
+          }
+        } else {
+          if (Math.random() < 0.008 && now - p.lastLaserTime > 3500) {
+            p.cpuChargeStart = now;
+          } else if (Math.random() < 0.04) {
+            tryFire(p);
+          }
         }
       });
     }
@@ -756,7 +976,9 @@
           vy /= mag;
         }
 
-        const speed = tankSpeed * (isDashing ? DASH_MULT : 1.0);
+        // チャージ中はわずかに移動速度低下（駆け引き要素）
+        const chargeSlow = p.chargeRatio > 0.2 ? 0.78 : 1.0;
+        const speed = tankSpeed * chargeSlow * (isDashing ? DASH_MULT : 1.0);
         const moved = resolveTankWalls(p.x + vx * speed, p.y + vy * speed, TANK_RADIUS);
         p.x = moved.x;
         p.y = moved.y;
@@ -783,16 +1005,9 @@
         }
       }
 
-      // 移動反映後に、最も直線距離の近い敵へ自動照準を合わせる
       updateAutoAim(alivePlayers);
 
-      // 押しっぱなし連射
-      alivePlayers.forEach(p => {
-        if (!p.isCpu && p.firing) {
-          tryFire(p);
-        }
-      });
-
+      // 弾の移動・壁反射・ブロック破壊
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         const prevX = b.x;
@@ -814,7 +1029,8 @@
           b.y = canvas.height - WALL_PAD - 3; b.vy = -Math.abs(b.vy); bounced = true;
         }
 
-        for (const ob of obstacles) {
+        for (let oi = obstacles.length - 1; oi >= 0; oi--) {
+          const ob = obstacles[oi];
           if (b.x >= ob.x - 3 && b.x <= ob.x + ob.w + 3 && b.y >= ob.y - 3 && b.y <= ob.y + ob.h + 3) {
             const fromLeft = prevX < ob.x - 2;
             const fromRight = prevX > ob.x + ob.w + 2;
@@ -832,11 +1048,14 @@
               const dr = Math.abs(b.x - (ob.x + ob.w));
               const dt = Math.abs(b.y - ob.y);
               const db = Math.abs(b.y - (ob.y + ob.h));
-              if (Math.min(dl, dr) < Math.min(dt, db)) {
-                b.vx = -b.vx;
-              } else {
-                b.vy = -b.vy;
-              }
+              if (Math.min(dl, dr) < Math.min(dt, db)) b.vx = -b.vx;
+              else b.vy = -b.vy;
+            }
+
+            if (ob.destructible) {
+              // 破壊可能ブロックにダメージ（3発で破壊）
+              const broken = damageObstacle(ob, 1);
+              if (broken) obstacles.splice(oi, 1);
             }
             bounced = true;
             break;
@@ -866,39 +1085,9 @@
           for (const p of alivePlayers) {
             if (p.id === b.ownerId) continue;
             if (now < p.invulnUntil) continue;
-
             if (Math.hypot(b.x - p.x, b.y - p.y) < TANK_RADIUS + 5) {
               destroy = true;
-              p.life = Math.max(0, p.life - 1);
-              p.invulnUntil = now + 700;
-
-              const attacker = players[b.ownerId];
-              if (attacker && attacker.conn && attacker.conn.open) {
-                attacker.conn.send({ type: 'hit' });
-              }
-
-              if (p.life <= 0) {
-                p.alive = false;
-                spawnExplosion(p.x, p.y, p.color, true);
-                if (attacker) {
-                  attacker.kills++;
-                  const aName = attacker.isCpu ? `CPU(P${attacker.num})` : `P${attacker.num}`;
-                  const vName = p.isCpu ? `CPU(P${p.num})` : `P${p.num}`;
-                  killLogs.unshift({ text: `${aName} ✕ ${vName}`, color: attacker.color, timer: 180 });
-                  if (killLogs.length > 4) killLogs.pop();
-                }
-                if (p.conn && p.conn.open) {
-                  p.conn.send({ type: 'dead' });
-                }
-              } else {
-                spawnExplosion(b.x, b.y, b.color, false);
-                if (p.conn && p.conn.open) {
-                  p.conn.send({ type: 'damage', life: p.life });
-                }
-              }
-
-              updatePlayerList();
-              checkWinCondition();
+              applyDamage(p, players[b.ownerId], b.x, b.y, b.color);
               break;
             }
           }
@@ -909,6 +1098,35 @@
         }
       }
 
+      // 弾同士の相殺（撃ち落とし）判定
+      const clashed = new Set();
+      for (let i = 0; i < bullets.length; i++) {
+        if (clashed.has(i)) continue;
+        for (let j = i + 1; j < bullets.length; j++) {
+          if (clashed.has(j)) continue;
+          const b1 = bullets[i];
+          const b2 = bullets[j];
+          if (b1.ownerId === b2.ownerId) continue;
+          if (Math.hypot(b1.x - b2.x, b1.y - b2.y) < 11) {
+            clashed.add(i);
+            clashed.add(j);
+            spawnClashSparks((b1.x + b2.x) / 2, (b1.y + b2.y) / 2);
+            break;
+          }
+        }
+      }
+      if (clashed.size > 0) {
+        const sortedIdx = Array.from(clashed).sort((a, b) => b - a);
+        for (const idx of sortedIdx) bullets.splice(idx, 1);
+      }
+
+      // レーザー・エフェクト更新
+      obstacles.forEach(ob => { if (ob.hitFlash > 0) ob.hitFlash--; });
+
+      for (let i = lasers.length - 1; i >= 0; i--) {
+        lasers[i].life--;
+        if (lasers[i].life <= 0) lasers.splice(i, 1);
+      }
       for (let i = explosions.length - 1; i >= 0; i--) {
         const ex = explosions[i];
         ex.life--;
@@ -978,42 +1196,69 @@
         ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
         ctx.fillRect(ob.x + 5, ob.y + 8, ob.w, ob.h);
 
-        ctx.fillStyle = '#25313a';
-        ctx.fillRect(ob.x, ob.y + 4, ob.w, ob.h);
+        if (ob.destructible) {
+          // 破壊可能ブロック（アンバー系＋ダメージでヒビ割れ）
+          ctx.fillStyle = '#4a2e16';
+          ctx.fillRect(ob.x, ob.y + 4, ob.w, ob.h);
 
-        ctx.fillStyle = '#3f505c';
-        ctx.fillRect(ob.x, ob.y, ob.w, ob.h - 4);
+          ctx.fillStyle = ob.hitFlash > 0 ? '#ffffff' : '#6e4520';
+          ctx.fillRect(ob.x, ob.y, ob.w, ob.h - 4);
 
-        ctx.fillStyle = '#586e7d';
-        ctx.fillRect(ob.x, ob.y, ob.w, 2);
+          ctx.strokeStyle = ob.hp === 1 ? '#ff5e57' : '#ff9f1a';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ob.x + 1, ob.y + 1, ob.w - 2, ob.h - 6);
+
+          // ダメージに応じたヒビ割れ線
+          if (ob.hp < ob.maxHp) {
+            ctx.strokeStyle = '#1a0e06';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(ob.x + ob.w * 0.2, ob.y + 2);
+            ctx.lineTo(ob.x + ob.w * 0.48, ob.y + ob.h * 0.5);
+            ctx.lineTo(ob.x + ob.w * 0.35, ob.y + ob.h - 6);
+            if (ob.hp === 1) {
+              ctx.moveTo(ob.x + ob.w * 0.8, ob.y + 2);
+              ctx.lineTo(ob.x + ob.w * 0.52, ob.y + ob.h * 0.45);
+              ctx.lineTo(ob.x + ob.w * 0.72, ob.y + ob.h - 6);
+            }
+            ctx.stroke();
+          }
+        } else {
+          // 頑丈な壁（グレー）
+          ctx.fillStyle = '#25313a';
+          ctx.fillRect(ob.x, ob.y + 4, ob.w, ob.h);
+
+          ctx.fillStyle = '#3f505c';
+          ctx.fillRect(ob.x, ob.y, ob.w, ob.h - 4);
+
+          ctx.fillStyle = '#586e7d';
+          ctx.fillRect(ob.x, ob.y, ob.w, 2);
+        }
       });
     }
 
-    // オート照準のロックオン線＆ターゲットレティクル描画
     function drawAimReticles(alivePlayers) {
       alivePlayers.forEach(p => {
         if (!p.targetId) return;
         const target = players[p.targetId];
         if (!target || !target.alive) return;
 
-        // 薄いレーザー照準線
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(target.x, target.y);
         ctx.strokeStyle = p.color;
-        ctx.globalAlpha = 0.14;
-        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = p.chargeRatio >= 1 ? 0.45 : 0.14;
+        ctx.lineWidth = p.chargeRatio >= 1 ? 2.5 : 1.5;
         ctx.setLineDash([5, 5]);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // ターゲット側のロックオンマーカー
         ctx.beginPath();
         ctx.arc(target.x, target.y, TANK_RADIUS + 8, 0, Math.PI * 2);
         ctx.strokeStyle = p.color;
-        ctx.globalAlpha = 0.35;
-        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = p.chargeRatio >= 1 ? 0.75 : 0.32;
+        ctx.lineWidth = p.chargeRatio >= 1 ? 2.5 : 1.5;
         ctx.stroke();
         ctx.restore();
       });
@@ -1028,7 +1273,6 @@
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      // 外周リング
       ctx.beginPath();
       ctx.arc(0, 0, TANK_RADIUS + 4, 0, Math.PI * 2);
       ctx.strokeStyle = isDashing ? '#ffffff' : p.color;
@@ -1037,7 +1281,19 @@
       ctx.stroke();
       ctx.globalAlpha = 1.0;
 
-      // 1. 車体（移動方向 bodyAngle に回転）
+      // チャージゲージリング（Aボタン長押し中）
+      if (p.chargeRatio > 0.08) {
+        ctx.beginPath();
+        ctx.arc(0, 0, TANK_RADIUS + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.chargeRatio);
+        ctx.strokeStyle = p.chargeRatio >= 1 ? '#ffffff' : '#ffd32a';
+        ctx.lineWidth = p.chargeRatio >= 1 ? 3.5 : 2.5;
+        ctx.shadowBlur = p.chargeRatio >= 1 ? 16 : 6;
+        ctx.shadowColor = p.color;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      // 1. 車体
       ctx.save();
       ctx.rotate(p.bodyAngle);
       ctx.shadowBlur = isDashing ? 20 : 10;
@@ -1058,7 +1314,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // 車体の進行方向インジケーター（小さな三角）
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.moveTo(10, 0);
@@ -1070,7 +1325,7 @@
       ctx.shadowBlur = 0;
       ctx.restore();
 
-      // 2. 砲塔＆砲身（最寄りターゲット方向 turretAngle に回転）
+      // 2. 砲塔＆砲身
       ctx.save();
       ctx.rotate(p.turretAngle);
       ctx.shadowBlur = 12;
@@ -1080,6 +1335,17 @@
       ctx.fillRect(4, -3, 18, 6);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(18, -2, 4, 4);
+
+      // チャージ中の砲口エネルギー球
+      if (p.chargeRatio > 0.1) {
+        const orbR = 3 + p.chargeRatio * 7;
+        ctx.beginPath();
+        ctx.arc(23, 0, orbR, 0, Math.PI * 2);
+        ctx.fillStyle = p.chargeRatio >= 1 ? '#ffffff' : p.color;
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = p.color;
+        ctx.fill();
+      }
 
       ctx.beginPath();
       ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
@@ -1092,18 +1358,18 @@
       ctx.shadowBlur = 0;
       ctx.restore();
 
-      // プレイヤー番号＆ライフ
+      // 番号＆ライフドット
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(p.isCpu ? `C${p.num}` : `P${p.num}`, 0, -TANK_RADIUS - 12);
+      ctx.fillText(p.isCpu ? `C${p.num}` : `P${p.num}`, 0, -TANK_RADIUS - 13);
 
       const dotGap = 6;
       const startX = -((p.life - 1) * dotGap) / 2;
       for (let h = 0; h < p.life; h++) {
         ctx.beginPath();
-        ctx.arc(startX + h * dotGap, TANK_RADIUS + 11, 2.2, 0, Math.PI * 2);
+        ctx.arc(startX + h * dotGap, TANK_RADIUS + 12, 2.2, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
       }
@@ -1135,6 +1401,36 @@
         ctx.shadowColor = b.color;
         ctx.fill();
         ctx.shadowBlur = 0;
+      });
+    }
+
+    function drawLasers() {
+      lasers.forEach(l => {
+        const ratio = l.life / l.maxLife;
+        ctx.save();
+        ctx.lineCap = 'round';
+
+        // 外側の太い発光ビーム
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.strokeStyle = l.color;
+        ctx.globalAlpha = ratio * 0.75;
+        ctx.lineWidth = 18 * ratio;
+        ctx.shadowBlur = 24;
+        ctx.shadowColor = l.color;
+        ctx.stroke();
+
+        // 中央の白熱コア
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = ratio;
+        ctx.lineWidth = 6 * ratio;
+        ctx.stroke();
+
+        ctx.restore();
       });
     }
 
@@ -1188,6 +1484,7 @@
       drawGrid();
       drawObstacles();
       drawAimReticles(alivePlayers);
+      drawLasers();
       drawBullets();
       alivePlayers.forEach(p => drawTank(p, now));
       drawEffects();
