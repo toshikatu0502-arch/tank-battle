@@ -8,44 +8,45 @@
   <style>
     * { box-sizing: border-box; }
     body {
-      margin: 0; background: #0b1015; color: #e6edf3;
+      margin: 0; background: #0c110e; color: #e6edf3;
       font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
       overflow: hidden; display: flex; height: 100vh;
     }
     #sidebar {
-      width: 260px; padding: 12px; background: #141c24;
-      border-right: 1px solid #263442;
+      width: 260px; padding: 12px; background: #141b17;
+      border-right: 2px solid #2c3a32;
       display: flex; flex-direction: column; align-items: center; z-index: 10;
     }
     #qrcode { background: #fff; padding: 6px; border-radius: 8px; margin: 4px 0; }
     #main-wrap { flex: 1; display: flex; flex-direction: column; position: relative; overflow: hidden; }
-    canvas { flex: 1; background: #0d141b; display: block; width: 100%; height: 100%; }
+    canvas { flex: 1; background: #1f2b22; display: block; width: 100%; height: 100%; image-rendering: pixelated; }
     #bottom-bar {
-      height: 36px; background: #0a0f14; border-top: 1px solid #22303c;
+      height: 36px; background: #0d1310; border-top: 2px solid #2c3a32;
       display: flex; justify-content: space-between; align-items: center;
-      padding: 0 18px; font-family: 'Courier New', monospace; font-size: 14px; color: #9fb3c8;
+      padding: 0 18px; font-family: 'Courier New', monospace; font-size: 14px; color: #9fb8a8;
     }
-    .bar-title { font-weight: bold; letter-spacing: 1px; color: #e6edf3; }
-    .bar-timer { font-size: 16px; font-weight: bold; color: #fff; letter-spacing: 1px; }
+    .bar-title { font-weight: bold; letter-spacing: 1px; color: #f0f4f1; }
+    .bar-timer { font-size: 16px; font-weight: bold; color: #ffd32a; letter-spacing: 1px; }
 
     .player-badge {
       width: 100%; padding: 5px 8px; margin: 3px 0; border-radius: 5px;
-      font-weight: bold; color: #0a0f14; display: flex;
+      font-weight: bold; color: #0a0f0c; display: flex;
       justify-content: space-between; align-items: center; font-size: 12px;
+      border: 1px solid rgba(255,255,255,0.25);
       transition: opacity 0.2s;
     }
-    .player-badge.eliminated { opacity: 0.3; text-decoration: line-through; filter: grayscale(0.6); }
+    .player-badge.eliminated { opacity: 0.3; text-decoration: line-through; filter: grayscale(0.7); }
     .kill-tag {
-      background: rgba(0, 0, 0, 0.72); color: #fff; padding: 1px 5px;
+      background: rgba(0, 0, 0, 0.78); color: #fff; padding: 1px 5px;
       border-radius: 3px; font-size: 10px; margin-left: 4px;
     }
 
     .controls {
-      width: 100%; background: #1c2733; padding: 6px 8px;
+      width: 100%; background: #1c2620; padding: 6px 8px;
       border-radius: 8px; margin: 3px 0; text-align: center;
-      border: 1px solid #2a3a4a;
+      border: 1px solid #2f4036;
     }
-    .control-label { font-size: 10px; color: #9fb3c8; margin-bottom: 3px; }
+    .control-label { font-size: 10px; color: #a8bfb0; margin-bottom: 3px; }
     .btn-group { display: flex; justify-content: center; align-items: center; gap: 10px; }
     button.adj-btn {
       background: #2b7de9; color: #fff; border: none; border-radius: 5px;
@@ -56,39 +57,43 @@
       border: none; border-radius: 8px; font-size: 14px; font-weight: bold;
       cursor: pointer; margin: 5px 0; letter-spacing: 0.5px;
     }
+    .sound-row { display: flex; gap: 6px; width: 100%; margin-bottom: 4px; }
     button.sound-btn {
-      width: 100%; padding: 5px; background: #223446; color: #64d2ff;
-      border: 1px solid #3a556e; border-radius: 6px; font-size: 12px;
-      font-weight: bold; cursor: pointer; margin-bottom: 4px;
+      flex: 1; padding: 5px; background: #22352c; color: #7bed9f;
+      border: 1px solid #3a5e4c; border-radius: 6px; font-size: 11px;
+      font-weight: bold; cursor: pointer;
     }
     button.sound-btn.muted { background: #2a2224; color: #8c7b7e; border-color: #4a3a3d; }
     button:active { opacity: 0.75; }
     .count-val { font-size: 14px; font-weight: bold; min-width: 22px; color: #fff; }
     input[type="number"], select {
       width: 100%; padding: 4px; font-size: 12px; font-weight: bold; text-align: center;
-      background: #0f161d; color: #fff; border: 1px solid #3a4f63; border-radius: 5px;
+      background: #101713; color: #fff; border: 1px solid #3a5244; border-radius: 5px;
     }
     #player-list { width: 100%; overflow-y: auto; flex: 1; margin-top: 6px; padding-right: 2px; }
     #player-list::-webkit-scrollbar { width: 5px; }
-    #player-list::-webkit-scrollbar-thumb { background: #334557; border-radius: 4px; }
+    #player-list::-webkit-scrollbar-thumb { background: #374c40; border-radius: 4px; }
   </style>
 </head>
 <body>
   <div id="sidebar">
-    <h3 style="margin: 0 0 2px 0; font-size: 14px; color: #64d2ff;">TANK BATTLE（効果音付き）</h3>
+    <h3 style="margin: 0 0 2px 0; font-size: 14px; color: #ffd32a;">TANK FORCE ARENA</h3>
     <div id="qrcode"></div>
-    <p id="status" style="font-size: 10px; color: #7f97ad; margin: 2px 0;">ID発行中...</p>
+    <p id="status" style="font-size: 10px; color: #879e90; margin: 2px 0;">ID発行中...</p>
 
     <button class="main-btn" onclick="startGame()">バトル開始 / リセット</button>
-    <button id="sound-btn" class="sound-btn" onclick="toggleSound()">🔊 効果音: ON</button>
+    <div class="sound-row">
+      <button id="se-btn" class="sound-btn" onclick="toggleSe()">🔊 SE: ON</button>
+      <button id="bgm-btn" class="sound-btn" onclick="toggleBgm()">🎵 BGM: ON</button>
+    </div>
 
     <div class="controls">
       <div class="control-label">マップ選択</div>
       <select id="map-select" onchange="changeMap()">
-        <option value="arena">アリーナ（標準）</option>
+        <option value="bomber">ボンバーマン風（標準）</option>
+        <option value="tankforce">タンクフォース要塞</option>
         <option value="cross">クロス要塞</option>
-        <option value="pillars">ピラー乱戦</option>
-        <option value="open">オープン（障害物少）</option>
+        <option value="open">オープン乱戦</option>
       </select>
     </div>
 
@@ -133,20 +138,52 @@
   <div id="main-wrap">
     <canvas id="gameCanvas"></canvas>
     <div id="bottom-bar">
-      <div class="bar-title">TANK BATTLE ARENA <span id="alive-info" style="color:#64d2ff; margin-left:12px;">ALIVE: 0</span></div>
+      <div class="bar-title">TANK FORCE ARENA <span id="alive-info" style="color:#7bed9f; margin-left:12px;">ALIVE: 0</span></div>
       <div class="bar-timer" id="timer-display">00:00.00</div>
     </div>
   </div>
 
   <script>
     // ==========================================
-    // Web Audio API 効果音シンセサイザー
+    // Web Audio API 効果音（重低音ズドーン強化）＆ 3和音BGM
     // ==========================================
     const Sound = (() => {
       let ctx = null;
-      let masterGain = null;
+      let seGain = null;
+      let bgmGain = null;
       let noiseBuffer = null;
-      let enabled = true;
+      let seEnabled = true;
+      let bgmEnabled = true;
+
+      const STEP_MS = 208;
+      let bgmTimer = null;
+      let bgmStep = 0;
+
+      const N = {
+        E2: 82.41, F2: 87.31, G2: 98.00, Gs2: 103.83, A2: 110.00, B2: 123.47,
+        C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, Gs3: 207.65, A3: 220.00, B3: 246.94,
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, Gs4: 415.30, A4: 440.00, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00
+      };
+
+      const MELODY = [
+        N.E5, 0,    N.A4, N.C5, N.E5, 0,    N.D5, N.C5,
+        N.A4, 0,    N.F4, N.A4, N.C5, 0,    N.B4, N.A4,
+        N.B4, 0,    N.G4, N.B4, N.D5, 0,    N.C5, N.B4,
+        N.E5, 0,    N.D5, N.C5, N.B4, 0,    N.Gs4, N.B4
+      ];
+      const CHORD = [
+        N.C5, N.E4, N.A4, N.E4, N.C5, N.E4, N.A4, N.E4,
+        N.A4, N.C4, N.F4, N.C4, N.A4, N.C4, N.F4, N.C4,
+        N.B4, N.D4, N.G4, N.D4, N.B4, N.D4, N.G4, N.D4,
+        N.Gs4, N.B4, N.E4, N.B4, N.Gs4, N.E4, N.B4, N.E4
+      ];
+      const BASS = [
+        N.A2, N.A2, N.E3, N.A2, N.A2, N.E3, N.G3, N.E3,
+        N.F2, N.F2, N.C3, N.F2, N.F2, N.C3, N.E3, N.C3,
+        N.G2, N.G2, N.D3, N.G2, N.G2, N.D3, N.F3, N.D3,
+        N.E2, N.E2, N.B2, N.E2, N.Gs2, N.B2, N.E3, N.B2
+      ];
 
       function ensureInit() {
         if (!ctx) {
@@ -154,21 +191,24 @@
           if (!AudioCtx) return false;
           ctx = new AudioCtx();
 
-          // 音割れ・突発的な大音量防止用コンプレッサー
           const comp = ctx.createDynamicsCompressor();
-          comp.threshold.value = -16;
-          comp.knee.value = 18;
-          comp.ratio.value = 6;
-          comp.attack.value = 0.003;
-          comp.release.value = 0.15;
+          comp.threshold.value = -10;
+          comp.knee.value = 12;
+          comp.ratio.value = 5;
+          comp.attack.value = 0.002;
+          comp.release.value = 0.14;
 
-          masterGain = ctx.createGain();
-          masterGain.gain.value = 0.45;
-          masterGain.connect(comp);
+          seGain = ctx.createGain();
+          seGain.gain.value = 0.65;
+          seGain.connect(comp);
+
+          bgmGain = ctx.createGain();
+          bgmGain.gain.value = 0.13;
+          bgmGain.connect(comp);
+
           comp.connect(ctx.destination);
 
-          // 爆発・ダッシュ用のホワイトノイズを事前生成（1秒分）
-          const len = ctx.sampleRate;
+          const len = ctx.sampleRate * 1.5;
           noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
           const data = noiseBuffer.getChannelData(0);
           for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
@@ -176,15 +216,42 @@
         if (ctx.state === 'suspended') {
           ctx.resume().catch(() => {});
         }
-        return enabled && ctx.state === 'running';
+        return ctx.state === 'running';
       }
 
-      // 画面の初回操作でAudioContextをアンロック
       window.addEventListener('pointerdown', () => ensureInit(), { once: true });
 
-      function playNoise(duration, filterFreq, filterType, volume, endFreq = null) {
-        if (!ensureInit()) return;
+      function playBgmNote(freq, type, duration, volume) {
+        if (!freq || !ctx || ctx.state !== 'running') return;
         const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(volume, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+        osc.connect(gain);
+        gain.connect(bgmGain);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      }
+
+      function tickBgm() {
+        if (!bgmEnabled || !ensureInit()) return;
+        const i = bgmStep % MELODY.length;
+        const dur = (STEP_MS / 1000) * 0.88;
+        playBgmNote(MELODY[i], 'square',   dur * 1.1, 0.24);
+        playBgmNote(CHORD[i],  'square',   dur * 0.75, 0.11);
+        playBgmNote(BASS[i],   'triangle', dur * 0.95, 0.48);
+        bgmStep++;
+      }
+
+      function playNoise(duration, filterFreq, filterType, volume, endFreq = null, delay = 0) {
+        if (!seEnabled || !ensureInit()) return;
+        const t = ctx.currentTime + delay;
         const src = ctx.createBufferSource();
         src.buffer = noiseBuffer;
 
@@ -201,14 +268,13 @@
 
         src.connect(filter);
         filter.connect(gain);
-        gain.connect(masterGain);
-
+        gain.connect(seGain);
         src.start(t);
         src.stop(t + duration);
       }
 
       function playTone(type, startFreq, endFreq, duration, volume, delay = 0) {
-        if (!ensureInit()) return;
+        if (!seEnabled || !ensureInit()) return;
         const t = ctx.currentTime + delay;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -221,112 +287,296 @@
         gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
 
         osc.connect(gain);
-        gain.connect(masterGain);
+        gain.connect(seGain);
         osc.start(t);
         osc.stop(t + duration);
       }
 
       return {
         unlock() { ensureInit(); },
-        toggle() {
-          enabled = !enabled;
-          if (enabled) ensureInit();
-          return enabled;
+        toggleSe() {
+          seEnabled = !seEnabled;
+          if (seEnabled) ensureInit();
+          return seEnabled;
         },
-        // 通常弾：軽快なレーザー砲音
+        toggleBgm() {
+          bgmEnabled = !bgmEnabled;
+          if (bgmEnabled) {
+            ensureInit();
+            if (gameState === 'playing' && !bgmTimer) this.startBgm();
+          } else {
+            this.stopBgm();
+          }
+          return bgmEnabled;
+        },
+        startBgm() {
+          this.stopBgm();
+          if (!bgmEnabled) return;
+          ensureInit();
+          bgmStep = 0;
+          tickBgm();
+          bgmTimer = setInterval(tickBgm, STEP_MS);
+        },
+        stopBgm() {
+          if (bgmTimer) {
+            clearInterval(bgmTimer);
+            bgmTimer = null;
+          }
+        },
         shoot() {
-          playTone('triangle', 680, 170, 0.11, 0.28);
-          playTone('sine', 1100, 320, 0.06, 0.14);
+          playTone('triangle', 520, 140, 0.09, 0.22);
+          playNoise(0.06, 1600, 'bandpass', 0.12, 400);
         },
-        // チャージ貫通レーザー：極太ビーム音
         laser() {
-          playTone('sawtooth', 920, 110, 0.38, 0.32);
-          playTone('square', 460, 65, 0.42, 0.22);
-          playNoise(0.32, 2200, 'bandpass', 0.28, 350);
+          playTone('sawtooth', 880, 95, 0.42, 0.32);
+          playTone('square', 440, 55, 0.45, 0.24);
+          playNoise(0.36, 2200, 'bandpass', 0.30, 260);
         },
-        // 跳弾：キンッという金属音
         bounce() {
-          playTone('sine', 1550, 2100, 0.07, 0.18);
-          playTone('triangle', 2400, 1800, 0.05, 0.10);
+          playTone('sine', 1550, 2100, 0.06, 0.14);
+          playTone('triangle', 2300, 1700, 0.04, 0.08);
         },
-        // 弾同士の相殺：鋭いスパーク音
         clash() {
-          playTone('square', 1300, 600, 0.08, 0.18);
-          playNoise(0.09, 3200, 'highpass', 0.20);
+          playTone('square', 1300, 600, 0.08, 0.16);
+          playNoise(0.09, 3200, 'highpass', 0.18);
         },
-        // ダッシュ：ブースト噴射音
         dash() {
-          playNoise(0.18, 900, 'bandpass', 0.24, 2400);
-          playTone('sine', 220, 480, 0.14, 0.14);
+          playNoise(0.18, 900, 'bandpass', 0.20, 2400);
+          playTone('sine', 220, 480, 0.14, 0.12);
         },
-        // 破壊可能ブロックへの命中音
         blockHit() {
-          playTone('square', 220, 95, 0.09, 0.22);
-          playNoise(0.07, 1100, 'lowpass', 0.18);
+          playTone('square', 190, 80, 0.10, 0.22);
+          playNoise(0.09, 900, 'lowpass', 0.20);
         },
-        // ブロック破壊音
         blockBreak() {
-          playNoise(0.28, 1200, 'lowpass', 0.36, 180);
-          playTone('sawtooth', 160, 45, 0.24, 0.26);
+          playNoise(0.32, 1100, 'lowpass', 0.42, 140);
+          playTone('sawtooth', 140, 40, 0.28, 0.30);
         },
-        // タンク被弾（ライフ減少）
+        // 相手に着弾したときの「ズドーン！」大き目SE
         hit() {
-          playTone('sawtooth', 260, 75, 0.18, 0.34);
-          playNoise(0.16, 800, 'lowpass', 0.32, 160);
+          playTone('sine', 165, 32, 0.48, 0.92);       // 腹に響くサブベース
+          playTone('sawtooth', 140, 28, 0.40, 0.50);   // 重い砲撃の芯
+          playNoise(0.46, 1100, 'lowpass', 0.85, 85);  // 炸裂の衝撃波
+          playNoise(0.12, 2400, 'bandpass', 0.45, 400);// 初動の破裂アタック
         },
-        // タンク撃破（重低音爆発）
+        // 撃破時の大爆発「ドゴォォォン！」SE
         explosion() {
-          playTone('sine', 130, 28, 0.55, 0.55);
-          playTone('sawtooth', 95, 24, 0.45, 0.30);
-          playNoise(0.55, 700, 'lowpass', 0.50, 90);
+          playTone('sine', 150, 22, 0.85, 1.0);
+          playTone('sawtooth', 110, 20, 0.72, 0.58);
+          playNoise(0.85, 950, 'lowpass', 0.95, 65);
+          playNoise(0.28, 1800, 'bandpass', 0.55, 220, 0.04);
         },
-        // バトル開始合図
         start() {
-          playTone('triangle', 440, 440, 0.10, 0.24, 0.00);
-          playTone('triangle', 660, 660, 0.10, 0.24, 0.10);
-          playTone('triangle', 880, 880, 0.22, 0.28, 0.20);
+          playTone('triangle', 440, 440, 0.10, 0.22, 0.00);
+          playTone('triangle', 660, 660, 0.10, 0.22, 0.10);
+          playTone('triangle', 880, 880, 0.22, 0.26, 0.20);
         },
-        // 勝利ファンファーレ
         win() {
-          playTone('triangle', 523.25, 523.25, 0.12, 0.26, 0.00);
-          playTone('triangle', 659.25, 659.25, 0.12, 0.26, 0.12);
-          playTone('triangle', 783.99, 783.99, 0.14, 0.26, 0.24);
-          playTone('triangle', 1046.5, 1046.5, 0.38, 0.32, 0.38);
+          playTone('triangle', 523.25, 523.25, 0.12, 0.24, 0.00);
+          playTone('triangle', 659.25, 659.25, 0.12, 0.24, 0.12);
+          playTone('triangle', 783.99, 783.99, 0.14, 0.24, 0.24);
+          playTone('triangle', 1046.5, 1046.5, 0.38, 0.30, 0.38);
         }
       };
     })();
 
-    function toggleSound() {
-      const on = Sound.toggle();
-      const btn = document.getElementById('sound-btn');
-      btn.innerText = on ? '🔊 効果音: ON' : '🔇 効果音: OFF';
+    function toggleSe() {
+      const on = Sound.toggleSe();
+      const btn = document.getElementById('se-btn');
+      btn.innerText = on ? '🔊 SE: ON' : '🔇 SE: OFF';
       btn.classList.toggle('muted', !on);
     }
+
+    function toggleBgm() {
+      const on = Sound.toggleBgm();
+      const btn = document.getElementById('bgm-btn');
+      btn.innerText = on ? '🎵 BGM: ON' : '🔇 BGM: OFF';
+      btn.classList.toggle('muted', !on);
+    }
+
+    // ==========================================
+    // レトロアーケード風 タイルテクスチャ生成（外部画像不要）
+    // ==========================================
+    const Textures = (() => {
+      // 地面：タンクフォース風の暗い緑系石畳タイル
+      function createGroundPattern(ctx) {
+        const size = 48;
+        const c = document.createElement('canvas');
+        c.width = size; c.height = size;
+        const g = c.getContext('2d');
+
+        // ベース（目地）
+        g.fillStyle = '#253129';
+        g.fillRect(0, 0, size, size);
+
+        // 小レンガ模様
+        const bw = 12, bh = 8;
+        for (let row = 0; row < size / bh; row++) {
+          const offset = (row % 2) * (bw / 2);
+          for (let col = -1; col <= size / bw; col++) {
+            const x = col * bw + offset;
+            const y = row * bh;
+            const v = ((row * 7 + col * 13) & 3);
+            g.fillStyle = v === 0 ? '#394a3f' : (v === 1 ? '#34443a' : '#3d4f43');
+            g.fillRect(x + 1, y + 1, bw - 2, bh - 2);
+            // 上辺ハイライト
+            g.fillStyle = 'rgba(255,255,255,0.05)';
+            g.fillRect(x + 1, y + 1, bw - 2, 1);
+          }
+        }
+        return ctx.createPattern(c, 'repeat');
+      }
+
+      // 壊れない鉄ブロック（ボンバーマン＆タンクフォースの白銀スチール柱）
+      function drawSteelTile(ctx, x, y, w, h) {
+        // 地面へのドロップシャドウ
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fillRect(x + 4, y + 5, w, h);
+
+        // 外枠ダークグレー
+        ctx.fillStyle = '#2b3236';
+        ctx.fillRect(x, y, w, h);
+
+        // 4分割の金属パネル（画像中央の白銀ブロック風）
+        const pad = 2;
+        const pw = (w - pad * 3) / 2;
+        const ph = (h - pad * 3) / 2;
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 2; c++) {
+            const px = x + pad + c * (pw + pad);
+            const py = y + pad + r * (ph + pad);
+
+            // ベベル下影
+            ctx.fillStyle = '#5a666d';
+            ctx.fillRect(px, py, pw, ph);
+            // ベベル上光
+            ctx.fillStyle = '#e4ecef';
+            ctx.fillRect(px, py, pw - 2, ph - 2);
+            // 中央メタル面
+            ctx.fillStyle = '#b9c6cd';
+            ctx.fillRect(px + 2, py + 2, pw - 4, ph - 4);
+            // 中央ハイライト
+            ctx.fillStyle = '#f5f9fa';
+            ctx.fillRect(px + 3, py + 3, Math.max(2, pw * 0.35), Math.max(2, ph * 0.25));
+          }
+        }
+      }
+
+      // 壊れるブロック（タンクフォース風のカラフルなコンテナ／建物ブロック）
+      const THEMES = {
+        orange: { base: '#c95e1a', top: '#e87a28', hi: '#ffaa52', dark: '#6d2d07', line: '#8e3d0c' },
+        red:    { base: '#b82828', top: '#d93b3b', hi: '#ff7070', dark: '#631010', line: '#851818' },
+        blue:   { base: '#2560a8', top: '#357cd1', hi: '#73b3ff', dark: '#11305c', line: '#1a457a' },
+        yellow: { base: '#b89a28', top: '#d9ba38', hi: '#fff078', dark: '#5e4b0e', line: '#856d18' }
+      };
+
+      function drawDestructibleTile(ctx, ob) {
+        const { x, y, w, h, hp, maxHp, theme, hitFlash } = ob;
+        const pal = THEMES[theme] || THEMES.orange;
+
+        // 影
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(x + 4, y + 5, w, h);
+
+        if (hitFlash > 0) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(x, y, w, h);
+          return;
+        }
+
+        // 外枠（暗い輪郭）
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(x, y, w, h);
+
+        // 屋根・側面ベース
+        ctx.fillStyle = pal.base;
+        ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+        // 立体的な上面（タンクフォースの屋根・コンテナ風）
+        ctx.fillStyle = pal.top;
+        ctx.fillRect(x + 3, y + 3, w - 8, h - 8);
+
+        // 上辺・左辺のハイライト
+        ctx.fillStyle = pal.hi;
+        ctx.fillRect(x + 3, y + 3, w - 8, 3);
+        ctx.fillRect(x + 3, y + 3, 3, h - 8);
+
+        // コンテナの溝・リブ模様
+        ctx.fillStyle = pal.line;
+        const step = Math.max(8, Math.floor(w / 4));
+        for (let rx = x + step; rx < x + w - 5; rx += step) {
+          ctx.fillRect(rx, y + 5, 2, h - 10);
+        }
+        // 中央の横帯（屋根棟）
+        ctx.fillStyle = pal.hi;
+        ctx.globalAlpha = 0.45;
+        ctx.fillRect(x + 5, y + h * 0.45, w - 10, 3);
+        ctx.globalAlpha = 1.0;
+
+        // ダメージ表現（黒焦げ・欠け・ヒビ）
+        if (hp < maxHp) {
+          ctx.fillStyle = '#14100d';
+          ctx.fillRect(x + w * 0.18, y + h * 0.22, w * 0.22, h * 0.16);
+          ctx.fillRect(x + w * 0.32, y + h * 0.34, w * 0.14, h * 0.24);
+          ctx.strokeStyle = '#0e0b09';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + w * 0.15, y + 3);
+          ctx.lineTo(x + w * 0.45, y + h * 0.5);
+          ctx.lineTo(x + w * 0.3, y + h - 4);
+          ctx.stroke();
+
+          if (hp === 1) {
+            ctx.fillStyle = '#14100d';
+            ctx.fillRect(x + w * 0.56, y + h * 0.52, w * 0.28, h * 0.26);
+            ctx.fillStyle = '#ff6b35';
+            ctx.fillRect(x + w * 0.62, y + h * 0.58, w * 0.12, h * 0.10);
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.85, y + 4);
+            ctx.lineTo(x + w * 0.5, y + h * 0.48);
+            ctx.lineTo(x + w * 0.78, y + h - 4);
+            ctx.stroke();
+          }
+        }
+      }
+
+      return { createGroundPattern, drawSteelTile, drawDestructibleTile };
+    })();
 
     // ==========================================
     // ゲーム本体
     // ==========================================
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
+    let groundPattern = null;
 
     const presetColors = [
-      '#FF5E57', '#5AC8FA', '#2ECC71', '#FFD32A', '#C56CF0',
-      '#FF9F1A', '#00D8D6', '#FF3838', '#7BED9F', '#70A1FF',
-      '#FF6B81', '#ECCC68', '#1E90FF', '#FFA502', '#2ED573'
+      '#FF3B30', '#1E90FF', '#2ECC71', '#FFD32A', '#C56CF0',
+      '#FF9F1A', '#00D8D6', '#FF6B81', '#7BED9F', '#5AC8FA',
+      '#ECCC68', '#FF5E57', '#70A1FF', '#FFA502', '#2ED573'
     ];
     function getPlayerColor(num) {
       if (num <= presetColors.length) return presetColors[num - 1];
       const hue = Math.round(((num - 1) * 137.508) % 360);
-      return `hsl(${hue}, 90%, 62%)`;
+      return `hsl(${hue}, 90%, 58%)`;
     }
 
     let initialLife = 3;
     let maxBounces = 2;
     let tankSpeed = 2.0;
     let bulletSpeed = 5.0;
-    let currentMap = 'arena';
+    let currentMap = 'bomber';
 
-    const TANK_RADIUS = 17;
+    // グリッド＆フィールド幾何情報（リサイズ時に自動計算）
+    let GRID_COLS = 17;
+    let GRID_ROWS = 11;
+    let tileSize = 48;
+    let fieldX = 24;
+    let fieldY = 24;
+    let fieldW = 816;
+    let fieldH = 528;
+    let tankRadius = 16;
+
     const DASH_MULT = 2.0;
     const DASH_DURATION_MS = 240;
     const DASH_COOLDOWN_MS = 1600;
@@ -339,8 +589,10 @@
     const lasers = [];
     const explosions = [];
     const particles = [];
+    const scorchMarks = [];
     const killLogs = [];
     let obstacles = [];
+    let openCells = []; // スポーン用の空きマスリスト
 
     let autoCpuAdded = false;
     let gameState = 'waiting';
@@ -348,78 +600,158 @@
     let matchStartTime = 0;
     let matchElapsedMs = 0;
     let shakeTimer = 0;
-
-    const WALL_PAD = 24;
+    let shakeIntensity = 7;
 
     function resizeCanvas() {
       const wrap = document.getElementById('main-wrap');
       canvas.width = wrap.clientWidth;
       canvas.height = wrap.clientHeight - 36;
+      if (!groundPattern) groundPattern = Textures.createGroundPattern(ctx);
+
+      const pad = 20;
+      const availW = Math.max(340, canvas.width - pad * 2);
+      const availH = Math.max(220, canvas.height - pad * 2);
+
+      // 17x11マスが画面内にぴったり収まるタイルサイズを計算
+      tileSize = Math.floor(Math.min(availW / GRID_COLS, availH / GRID_ROWS));
+      tileSize = Math.max(28, tileSize);
+      fieldW = tileSize * GRID_COLS;
+      fieldH = tileSize * GRID_ROWS;
+      fieldX = Math.floor((canvas.width - fieldW) / 2);
+      fieldY = Math.floor((canvas.height - fieldH) / 2);
+
+      // 通路1マスをスムーズに曲がれるサイズ
+      tankRadius = Math.max(11, Math.floor(tileSize * 0.35));
+
       buildObstacles();
       Object.values(players).forEach(p => {
-        const clamped = resolveTankWalls(p.x, p.y, TANK_RADIUS);
+        const clamped = resolveTankWalls(p.x, p.y, tankRadius);
         p.x = clamped.x;
         p.y = clamped.y;
       });
     }
     window.addEventListener('resize', resizeCanvas);
 
+    // ボンバーマン型＆タンクフォース型グリッドマップ生成
     function buildObstacles() {
-      const w = canvas.width;
-      const h = canvas.height;
-      const fx = WALL_PAD;
-      const fy = WALL_PAD;
-      const fw = Math.max(300, w - WALL_PAD * 2);
-      const fh = Math.max(200, h - WALL_PAD * 2);
+      obstacles = [];
+      openCells = [];
+      scorchMarks.length = 0;
 
-      const solid = (rx, ry, rw, rh) => ({
-        x: fx + fw * rx, y: fy + fh * ry, w: fw * rw, h: fh * rh,
-        destructible: false, hp: 999, maxHp: 999, hitFlash: 0
-      });
-      const weak = (rx, ry, rw, rh) => ({
-        x: fx + fw * rx, y: fy + fh * ry, w: fw * rw, h: fh * rh,
-        destructible: true, hp: 3, maxHp: 3, hitFlash: 0
-      });
+      const themeNames = ['orange', 'red', 'blue', 'yellow'];
+      const addCell = (col, row, destructible, theme = null) => {
+        obstacles.push({
+          col, row,
+          x: fieldX + col * tileSize,
+          y: fieldY + row * tileSize,
+          w: tileSize,
+          h: tileSize,
+          destructible,
+          hp: destructible ? 3 : 999,
+          maxHp: destructible ? 3 : 999,
+          theme: theme || themeNames[(col + row) % themeNames.length],
+          hitFlash: 0
+        });
+      };
 
-      if (currentMap === 'arena') {
-        obstacles = [
-          solid(0.24, 0.14, 0.035, 0.34),
-          weak(0.54, 0.17, 0.16, 0.055),
-          solid(0.39, 0.42, 0.23, 0.14),
-          solid(0.73, 0.48, 0.035, 0.34),
-          weak(0.32, 0.74, 0.15, 0.055),
-          weak(0.24, 0.52, 0.035, 0.18),
-          weak(0.73, 0.26, 0.035, 0.18)
-        ];
+      // 0:空き, 1:鉄ブロック(壊れない), 2:壊れるブロック
+      const grid = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(0));
+      const themeGrid = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill('orange'));
+
+      if (currentMap === 'bomber') {
+        // ボンバーマン風：奇数座標(1,3,5...)に鉄柱＋通路にカラフルな破壊ブロック
+        for (let r = 0; r < GRID_ROWS; r++) {
+          for (let c = 0; c < GRID_COLS; c++) {
+            if (r % 2 === 1 && c % 2 === 1) {
+              grid[r][c] = 1;
+            } else {
+              // 四隅や中央の十字通路はスポーン・移動用に少し空ける
+              const isCornerSafe =
+                (r <= 1 && c <= 1) || (r <= 1 && c >= GRID_COLS - 2) ||
+                (r >= GRID_ROWS - 2 && c <= 1) || (r >= GRID_ROWS - 2 && c >= GRID_COLS - 2) ||
+                (r === 0 && (c === 8 || c === 7 || c === 9)) ||
+                (r === GRID_ROWS - 1 && (c === 8 || c === 7 || c === 9)) ||
+                (c === 0 && (r === 5 || r === 4 || r === 6)) ||
+                (c === GRID_COLS - 1 && (r === 5 || r === 4 || r === 6));
+              if (!isCornerSafe && ((r * 13 + c * 7) % 10 < 5)) {
+                grid[r][c] = 2;
+                themeGrid[r][c] = themeNames[(Math.floor(c / 3) + Math.floor(r / 2)) % themeNames.length];
+              }
+            }
+          }
+        }
+      } else if (currentMap === 'tankforce') {
+        // 添付画像（タンクフォース）風のブロック団地レイアウト
+        for (let r = 0; r < GRID_ROWS; r++) {
+          for (let c = 0; c < GRID_COLS; c++) {
+            // 中央の要塞（鉄の盾＋黄色ブロック）
+            if (r === 4 && c >= 6 && c <= 10) grid[r][c] = 1;
+            else if ((r === 5 || r === 6) && c >= 7 && c <= 9) {
+              grid[r][c] = 2; themeGrid[r][c] = 'yellow';
+            }
+            // 上部の赤・青エリア
+            else if ((r === 1 || r === 2) && (c === 4 || c === 6)) {
+              grid[r][c] = 2; themeGrid[r][c] = 'red';
+            }
+            else if ((r === 1 || r === 2) && (c === 10 || c === 12)) {
+              grid[r][c] = 2; themeGrid[r][c] = 'blue';
+            }
+            // 左右の縦長オレンジ棟
+            else if ((r === 1 || r === 2 || r === 8 || r === 9) && (c === 1 || c === 15)) {
+              grid[r][c] = 2; themeGrid[r][c] = 'orange';
+            }
+            else if ((r >= 4 && r <= 7) && (c === 4 || c === 12)) {
+              grid[r][c] = 2; themeGrid[r][c] = 'orange';
+            }
+            // 外周の鉄ブロック拠点
+            else if (r === 5 && (c === 0 || c === 1 || c === 15 || c === 16)) {
+              grid[r][c] = 1;
+            }
+            else if (r === 8 && (c === 7 || c === 8 || c === 9)) {
+              grid[r][c] = 2; themeGrid[r][c] = 'yellow';
+            }
+          }
+        }
       } else if (currentMap === 'cross') {
-        obstacles = [
-          solid(0.47, 0.14, 0.06, 0.22),
-          solid(0.47, 0.64, 0.06, 0.22),
-          solid(0.18, 0.46, 0.20, 0.08),
-          solid(0.62, 0.46, 0.20, 0.08),
-          weak(0.45, 0.44, 0.10, 0.12),
-          weak(0.16, 0.16, 0.08, 0.08),
-          weak(0.76, 0.76, 0.08, 0.08),
-          weak(0.76, 0.16, 0.08, 0.08),
-          weak(0.16, 0.76, 0.08, 0.08)
-        ];
-      } else if (currentMap === 'pillars') {
-        obstacles = [
-          solid(0.22, 0.22, 0.08, 0.12),
-          solid(0.70, 0.22, 0.08, 0.12),
-          solid(0.22, 0.66, 0.08, 0.12),
-          solid(0.70, 0.66, 0.08, 0.12),
-          weak(0.45, 0.43, 0.10, 0.14),
-          weak(0.45, 0.18, 0.10, 0.07),
-          weak(0.45, 0.75, 0.10, 0.07)
-        ];
+        for (let r = 0; r < GRID_ROWS; r++) {
+          for (let c = 0; c < GRID_COLS; c++) {
+            if ((c === 8 && (r === 2 || r === 3 || r === 7 || r === 8)) ||
+                (r === 5 && (c === 3 || c === 4 || c === 12 || c === 13))) {
+              grid[r][c] = 1;
+            } else if ((r === 5 && (c === 7 || c === 8 || c === 9)) ||
+                       (c === 8 && (r === 4 || r === 6)) ||
+                       ((r === 2 || r === 8) && (c === 2 || c === 14))) {
+              grid[r][c] = 2;
+              themeGrid[r][c] = themeNames[(r + c) % themeNames.length];
+            }
+          }
+        }
       } else {
-        obstacles = [
-          weak(0.30, 0.44, 0.10, 0.12),
-          weak(0.60, 0.44, 0.10, 0.12),
-          weak(0.46, 0.25, 0.08, 0.08),
-          weak(0.46, 0.67, 0.08, 0.08)
-        ];
+        // オープン乱戦
+        for (let r = 0; r < GRID_ROWS; r++) {
+          for (let c = 0; c < GRID_COLS; c++) {
+            if ((r === 3 || r === 7) && (c === 4 || c === 12)) grid[r][c] = 1;
+            else if ((r === 5 && (c === 6 || c === 10)) || ((r === 2 || r === 8) && c === 8)) {
+              grid[r][c] = 2;
+              themeGrid[r][c] = 'orange';
+            }
+          }
+        }
+      }
+
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          if (grid[r][c] === 1) {
+            addCell(c, r, false);
+          } else if (grid[r][c] === 2) {
+            addCell(c, r, true, themeGrid[r][c]);
+          } else {
+            openCells.push({
+              x: fieldX + (c + 0.5) * tileSize,
+              y: fieldY + (r + 0.5) * tileSize
+            });
+          }
+        }
       }
     }
 
@@ -442,44 +774,28 @@
       return i;
     }
 
+    // 空きマスから他のタンクと最も離れた安全なスポーン地点を選ぶ
     function findSafeSpawn(ignoreId = null) {
-      const minX = WALL_PAD + TANK_RADIUS + 18;
-      const maxX = canvas.width - WALL_PAD - TANK_RADIUS - 18;
-      const minY = WALL_PAD + TANK_RADIUS + 18;
-      const maxY = canvas.height - WALL_PAD - TANK_RADIUS - 18;
+      if (openCells.length === 0) return { x: fieldX + fieldW / 2, y: fieldY + fieldH / 2 };
 
-      let bestPos = { x: canvas.width / 2, y: canvas.height / 2 };
+      let bestPos = openCells[0];
       let bestMinDist = -1;
+      const sampleCount = Math.min(openCells.length, 45);
 
-      for (let attempt = 0; attempt < 60; attempt++) {
-        const rx = minX + Math.random() * Math.max(10, maxX - minX);
-        const ry = minY + Math.random() * Math.max(10, maxY - minY);
-
-        let hitsWall = false;
-        for (const ob of obstacles) {
-          if (
-            rx > ob.x - TANK_RADIUS - 12 && rx < ob.x + ob.w + TANK_RADIUS + 12 &&
-            ry > ob.y - TANK_RADIUS - 12 && ry < ob.y + ob.h + TANK_RADIUS + 12
-          ) {
-            hitsWall = true;
-            break;
-          }
-        }
-        if (hitsWall) continue;
-
+      for (let i = 0; i < sampleCount; i++) {
+        const cell = openCells[Math.floor(Math.random() * openCells.length)];
         let nearest = Infinity;
         for (const other of Object.values(players)) {
           if (other.id === ignoreId || !other.alive) continue;
-          const d = Math.hypot(rx - other.x, ry - other.y);
+          const d = Math.hypot(cell.x - other.x, cell.y - other.y);
           if (d < nearest) nearest = d;
         }
         if (nearest > bestMinDist) {
           bestMinDist = nearest;
-          bestPos = { x: rx, y: ry };
+          bestPos = cell;
         }
-        if (nearest > 140) return bestPos;
       }
-      return bestPos;
+      return { x: bestPos.x, y: bestPos.y };
     }
 
     function createPlayerObj(id, conn, isCpu) {
@@ -496,6 +812,7 @@
         y: pos.y,
         bodyAngle: initAngle,
         turretAngle: initAngle,
+        treadPhase: 0,
         targetId: null,
         inputX: 0,
         inputY: 0,
@@ -600,7 +917,7 @@
         const pos = findSafeSpawn(p.id);
         p.x = pos.x;
         p.y = pos.y;
-        const centerAng = Math.atan2(canvas.height / 2 - p.y, canvas.width / 2 - p.x);
+        const centerAng = Math.atan2(fieldY + fieldH / 2 - p.y, fieldX + fieldW / 2 - p.x);
         p.bodyAngle = centerAng;
         p.turretAngle = centerAng;
         if (p.conn && p.conn.open) {
@@ -613,6 +930,7 @@
       matchStartTime = now;
       matchElapsedMs = 0;
       Sound.start();
+      Sound.startBgm();
       updatePlayerList();
     }
 
@@ -742,6 +1060,7 @@
         victim.alive = false;
         victim.chargeRatio = 0;
         spawnExplosion(victim.x, victim.y, victim.color, true);
+        scorchMarks.push({ x: victim.x, y: victim.y, r: tankRadius * 1.4 });
         Sound.explosion();
         if (attacker) {
           attacker.kills++;
@@ -756,6 +1075,8 @@
       } else {
         spawnExplosion(hitX, hitY, effectColor, false);
         Sound.hit();
+        shakeTimer = Math.max(shakeTimer, 8);
+        shakeIntensity = Math.max(shakeIntensity, 8);
         if (victim.conn && victim.conn.open) {
           victim.conn.send({ type: 'damage', life: victim.life });
         }
@@ -768,6 +1089,9 @@
     function spawnBlockBreak(ob) {
       const cx = ob.x + ob.w / 2;
       const cy = ob.y + ob.h / 2;
+      scorchMarks.push({ x: cx, y: cy, r: ob.w * 0.48 });
+      if (scorchMarks.length > 60) scorchMarks.shift();
+
       for (let i = 0; i < 18; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 1.5 + Math.random() * 4.5;
@@ -776,18 +1100,19 @@
           y: ob.y + Math.random() * ob.h,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
-          color: i % 2 === 0 ? '#ff9f1a' : '#7f8c8d',
-          life: 26, maxLife: 26, size: 3.5 + Math.random() * 2
+          color: i % 3 === 0 ? '#ffd32a' : (i % 3 === 1 ? '#e87a28' : '#555'),
+          life: 24, maxLife: 24, size: 3.5 + Math.random() * 2.5
         });
       }
-      explosions.push({ x: cx, y: cy, color: '#ff9f1a', r: 8, maxR: 42, life: 18, maxLife: 18, big: false });
-      shakeTimer = Math.max(shakeTimer, 6);
+      explosions.push({ x: cx, y: cy, color: '#ff9f1a', r: 8, maxR: tileSize * 0.8, life: 18, maxLife: 18, big: false });
+      shakeTimer = Math.max(shakeTimer, 5);
+      shakeIntensity = Math.max(shakeIntensity, 5);
     }
 
     function damageObstacle(ob, amount = 1) {
       if (!ob.destructible) return false;
       ob.hp -= amount;
-      ob.hitFlash = 8;
+      ob.hitFlash = 6;
       if (ob.hp <= 0) {
         spawnBlockBreak(ob);
         Sound.blockBreak();
@@ -807,7 +1132,7 @@
 
       p.lastFireTime = now;
       const shootAngle = p.turretAngle;
-      const muzzleDist = TANK_RADIUS + 8;
+      const muzzleDist = tankRadius + 7;
       const bx = p.x + Math.cos(shootAngle) * muzzleDist;
       const by = p.y + Math.sin(shootAngle) * muzzleDist;
 
@@ -831,7 +1156,7 @@
         particles.push({
           x: bx, y: by,
           vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-          color: '#fff', life: 10, maxLife: 10, size: 2.5
+          color: '#fff5aa', life: 9, maxLife: 9, size: 2.5
         });
       }
     }
@@ -847,8 +1172,8 @@
       const angle = p.turretAngle;
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
-      const startX = p.x + dx * (TANK_RADIUS + 8);
-      const startY = p.y + dy * (TANK_RADIUS + 8);
+      const startX = p.x + dx * (tankRadius + 7);
+      const startY = p.y + dy * (tankRadius + 7);
 
       let curX = startX;
       let curY = startY;
@@ -865,8 +1190,8 @@
         curY += dy * step;
 
         if (
-          curX <= WALL_PAD || curX >= canvas.width - WALL_PAD ||
-          curY <= WALL_PAD || curY >= canvas.height - WALL_PAD
+          curX <= fieldX || curX >= fieldX + fieldW ||
+          curY <= fieldY || curY >= fieldY + fieldH
         ) {
           break;
         }
@@ -915,7 +1240,7 @@
         for (const target of Object.values(players)) {
           if (!target.alive || target.id === p.id || hitPlayers.has(target.id)) continue;
           if (now < target.invulnUntil) continue;
-          if (Math.hypot(target.x - curX, target.y - curY) < TANK_RADIUS + 8) {
+          if (Math.hypot(target.x - curX, target.y - curY) < tankRadius + 8) {
             hitPlayers.add(target.id);
             applyDamage(target, p, curX, curY, p.color);
           }
@@ -933,10 +1258,11 @@
         life: 24, maxLife: 24
       });
       shakeTimer = Math.max(shakeTimer, 7);
+      shakeIntensity = Math.max(shakeIntensity, 7);
     }
 
     function spawnClashSparks(x, y) {
-      explosions.push({ x, y, color: '#ffffff', r: 4, maxR: 22, life: 12, maxLife: 12, big: false });
+      explosions.push({ x, y, color: '#ffffff', r: 4, maxR: 20, life: 12, maxLife: 12, big: false });
       for (let i = 0; i < 10; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 1.5 + Math.random() * 3.5;
@@ -956,7 +1282,7 @@
         particles.push({
           x: p.x, y: p.y,
           vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-          color: p.color, life: 16, maxLife: 16, size: 3
+          color: '#e0e6e2', life: 15, maxLife: 15, size: 3
         });
       }
     }
@@ -964,33 +1290,36 @@
     function spawnExplosion(x, y, color, big = false) {
       explosions.push({
         x, y, color,
-        r: big ? 10 : 6,
-        maxR: big ? 58 : 32,
-        life: big ? 28 : 18,
-        maxLife: big ? 28 : 18,
+        r: big ? 12 : 8,
+        maxR: big ? tileSize * 1.35 : tileSize * 0.78,
+        life: big ? 30 : 20,
+        maxLife: big ? 30 : 20,
         big
       });
 
-      const count = big ? 26 : 12;
+      const count = big ? 32 : 16;
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = (big ? 2.5 : 1.5) + Math.random() * (big ? 5 : 3);
+        const spd = (big ? 2.8 : 1.8) + Math.random() * (big ? 5.5 : 3.5);
         particles.push({
           x, y,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
-          color: i % 3 === 0 ? '#ffffff' : color,
-          life: big ? 32 : 18,
-          maxLife: big ? 32 : 18,
-          size: big ? 3.5 : 2.2
+          color: i % 3 === 0 ? '#ffffff' : (i % 3 === 1 ? '#ffd32a' : '#ff5e3a'),
+          life: big ? 34 : 20,
+          maxLife: big ? 34 : 20,
+          size: big ? 4.2 : 2.8
         });
       }
-      if (big) shakeTimer = 10;
+      if (big) {
+        shakeTimer = 14;
+        shakeIntensity = 12;
+      }
     }
 
     function resolveTankWalls(x, y, r) {
-      let nx = Math.max(WALL_PAD + r, Math.min(canvas.width - WALL_PAD - r, x));
-      let ny = Math.max(WALL_PAD + r, Math.min(canvas.height - WALL_PAD - r, y));
+      let nx = Math.max(fieldX + r, Math.min(fieldX + fieldW - r, x));
+      let ny = Math.max(fieldY + r, Math.min(fieldY + fieldH - r, y));
 
       for (const ob of obstacles) {
         const closestX = Math.max(ob.x, Math.min(nx, ob.x + ob.w));
@@ -1047,10 +1376,10 @@
         let moveX = 0;
         let moveY = 0;
 
-        if (minDist > 260) {
+        if (minDist > tileSize * 4.5) {
           moveX += Math.cos(toTargetAngle) * 0.85;
           moveY += Math.sin(toTargetAngle) * 0.85;
-        } else if (minDist < 130) {
+        } else if (minDist < tileSize * 2.2) {
           moveX -= Math.cos(toTargetAngle) * 0.85;
           moveY -= Math.sin(toTargetAngle) * 0.85;
         }
@@ -1062,14 +1391,14 @@
           const dx = p.x - b.x;
           const dy = p.y - b.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 130) {
+          if (dist < tileSize * 2.6) {
             const dot = dx * b.vx + dy * b.vy;
             if (dot > 0) {
               const cross = b.vx * dy - b.vy * dx;
               const evadeAng = Math.atan2(b.vy, b.vx) + (cross >= 0 ? Math.PI / 2 : -Math.PI / 2);
               moveX += Math.cos(evadeAng) * 1.8;
               moveY += Math.sin(evadeAng) * 1.8;
-              if (dist < 70 && now - p.lastDashTime >= DASH_COOLDOWN_MS) {
+              if (dist < tileSize * 1.4 && now - p.lastDashTime >= DASH_COOLDOWN_MS) {
                 p.lastDashTime = now;
                 p.dashUntil = now + DASH_DURATION_MS;
                 spawnDashParticles(p);
@@ -1079,19 +1408,19 @@
           }
         }
 
-        const margin = 55;
-        if (p.x < WALL_PAD + margin) moveX += 1.2;
-        if (p.x > canvas.width - WALL_PAD - margin) moveX -= 1.2;
-        if (p.y < WALL_PAD + margin) moveY += 1.2;
-        if (p.y > canvas.height - WALL_PAD - margin) moveY -= 1.2;
+        const margin = tileSize * 0.9;
+        if (p.x < fieldX + margin) moveX += 1.2;
+        if (p.x > fieldX + fieldW - margin) moveX -= 1.2;
+        if (p.y < fieldY + margin) moveY += 1.2;
+        if (p.y > fieldY + fieldH - margin) moveY -= 1.2;
 
         for (const ob of obstacles) {
           const cx = Math.max(ob.x, Math.min(p.x, ob.x + ob.w));
           const cy = Math.max(ob.y, Math.min(p.y, ob.y + ob.h));
           const d = Math.hypot(p.x - cx, p.y - cy);
-          if (d < 46 && d > 0.1) {
-            moveX += ((p.x - cx) / d) * 1.6;
-            moveY += ((p.y - cy) / d) * 1.6;
+          if (d < tankRadius * 2.2 && d > 0.1) {
+            moveX += ((p.x - cx) / d) * 1.5;
+            moveY += ((p.y - cy) / d) * 1.5;
           }
         }
 
@@ -1146,9 +1475,15 @@
 
         const chargeSlow = p.chargeRatio > 0.2 ? 0.78 : 1.0;
         const speed = tankSpeed * chargeSlow * (isDashing ? DASH_MULT : 1.0);
-        const moved = resolveTankWalls(p.x + vx * speed, p.y + vy * speed, TANK_RADIUS);
+        const prevX = p.x;
+        const prevY = p.y;
+        const moved = resolveTankWalls(p.x + vx * speed, p.y + vy * speed, tankRadius);
         p.x = moved.x;
         p.y = moved.y;
+
+        // キャタピラのアニメーション進行
+        const movedDist = Math.hypot(p.x - prevX, p.y - prevY);
+        if (movedDist > 0.1) p.treadPhase = (p.treadPhase + movedDist * 0.45) % 6;
       });
 
       for (let i = 0; i < alivePlayers.length; i++) {
@@ -1158,13 +1493,13 @@
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const dist = Math.hypot(dx, dy);
-          const minDist = TANK_RADIUS * 2;
+          const minDist = tankRadius * 2;
           if (dist < minDist && dist > 0.01) {
             const overlap = (minDist - dist) * 0.5;
             const nx = dx / dist;
             const ny = dy / dist;
-            const ra = resolveTankWalls(a.x - nx * overlap, a.y - ny * overlap, TANK_RADIUS);
-            const rb = resolveTankWalls(b.x + nx * overlap, b.y + ny * overlap, TANK_RADIUS);
+            const ra = resolveTankWalls(a.x - nx * overlap, a.y - ny * overlap, tankRadius);
+            const rb = resolveTankWalls(b.x + nx * overlap, b.y + ny * overlap, tankRadius);
             a.x = ra.x; a.y = ra.y;
             b.x = rb.x; b.y = rb.y;
           }
@@ -1184,15 +1519,15 @@
         let hitWeakBlock = false;
         let destroy = false;
 
-        if (b.x < WALL_PAD + 3) {
-          b.x = WALL_PAD + 3; b.vx = Math.abs(b.vx); bounced = true;
-        } else if (b.x > canvas.width - WALL_PAD - 3) {
-          b.x = canvas.width - WALL_PAD - 3; b.vx = -Math.abs(b.vx); bounced = true;
+        if (b.x < fieldX + 3) {
+          b.x = fieldX + 3; b.vx = Math.abs(b.vx); bounced = true;
+        } else if (b.x > fieldX + fieldW - 3) {
+          b.x = fieldX + fieldW - 3; b.vx = -Math.abs(b.vx); bounced = true;
         }
-        if (b.y < WALL_PAD + 3) {
-          b.y = WALL_PAD + 3; b.vy = Math.abs(b.vy); bounced = true;
-        } else if (b.y > canvas.height - WALL_PAD - 3) {
-          b.y = canvas.height - WALL_PAD - 3; b.vy = -Math.abs(b.vy); bounced = true;
+        if (b.y < fieldY + 3) {
+          b.y = fieldY + 3; b.vy = Math.abs(b.vy); bounced = true;
+        } else if (b.y > fieldY + fieldH - 3) {
+          b.y = fieldY + fieldH - 3; b.vy = -Math.abs(b.vy); bounced = true;
         }
 
         for (let oi = obstacles.length - 1; oi >= 0; oi--) {
@@ -1237,7 +1572,7 @@
               particles.push({
                 x: b.x, y: b.y,
                 vx: Math.cos(ang) * 2.5, vy: Math.sin(ang) * 2.5,
-                color: b.color, life: 10, maxLife: 10, size: 2
+                color: '#ffd32a', life: 10, maxLife: 10, size: 2
               });
             }
           } else {
@@ -1246,13 +1581,13 @@
         }
 
         b.trail.push({ x: b.x, y: b.y });
-        if (b.trail.length > 14) b.trail.shift();
+        if (b.trail.length > 10) b.trail.shift();
 
         if (!destroy && gameState === 'playing') {
           for (const p of alivePlayers) {
             if (p.id === b.ownerId) continue;
             if (now < p.invulnUntil) continue;
-            if (Math.hypot(b.x - p.x, b.y - p.y) < TANK_RADIUS + 5) {
+            if (Math.hypot(b.x - p.x, b.y - p.y) < tankRadius + 5) {
               destroy = true;
               applyDamage(p, players[b.ownerId], b.x, b.y, b.color);
               break;
@@ -1297,15 +1632,15 @@
       for (let i = explosions.length - 1; i >= 0; i--) {
         const ex = explosions[i];
         ex.life--;
-        ex.r += (ex.maxR - ex.r) * 0.22;
+        ex.r += (ex.maxR - ex.r) * 0.24;
         if (ex.life <= 0) explosions.splice(i, 1);
       }
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.x += pt.vx;
         pt.y += pt.vy;
-        pt.vx *= 0.93;
-        pt.vy *= 0.93;
+        pt.vx *= 0.92;
+        pt.vy *= 0.92;
         pt.life--;
         if (pt.life <= 0) particles.splice(i, 1);
       }
@@ -1319,6 +1654,7 @@
       const remaining = Object.values(players).filter(p => p.alive);
       if (Object.keys(players).length >= 2 && remaining.length <= 1) {
         if (gameState === 'playing') {
+          Sound.stopBgm();
           Sound.win();
         }
         gameState = 'gameover';
@@ -1338,68 +1674,61 @@
       return `${min}:${sec}.${cs}`;
     }
 
-    function drawGrid() {
-      ctx.fillStyle = '#0d141b';
+    function drawField() {
+      // 外側背景（暗い鉄フレーム）
+      ctx.fillStyle = '#141c17';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      const step = 28;
-      ctx.strokeStyle = 'rgba(130, 175, 200, 0.065)';
+      // フィールド内部：石畳テクスチャ
+      ctx.save();
+      ctx.translate(fieldX, fieldY);
+      ctx.fillStyle = groundPattern || '#2f3d34';
+      ctx.fillRect(0, 0, fieldW, fieldH);
+
+      // ボンバーマン風の薄いマス目ガイド
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      for (let x = WALL_PAD; x <= canvas.width - WALL_PAD; x += step) {
-        ctx.moveTo(x, WALL_PAD);
-        ctx.lineTo(x, canvas.height - WALL_PAD);
+      for (let c = 1; c < GRID_COLS; c++) {
+        ctx.moveTo(c * tileSize, 0);
+        ctx.lineTo(c * tileSize, fieldH);
       }
-      for (let y = WALL_PAD; y <= canvas.height - WALL_PAD; y += step) {
-        ctx.moveTo(WALL_PAD, y);
-        ctx.lineTo(canvas.width - WALL_PAD, y);
+      for (let r = 1; r < GRID_ROWS; r++) {
+        ctx.moveTo(0, r * tileSize);
+        ctx.lineTo(fieldW, r * tileSize);
       }
       ctx.stroke();
+      ctx.restore();
 
-      ctx.strokeStyle = '#364958';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(WALL_PAD, WALL_PAD, canvas.width - WALL_PAD * 2, canvas.height - WALL_PAD * 2);
+      // 破壊跡（焦げ跡）
+      scorchMarks.forEach(s => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 18, 15, 0.42)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * 0.55, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(10, 10, 10, 0.35)';
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 外枠の重厚な金属ボーダー
+      ctx.strokeStyle = '#6c7c85';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(fieldX - 3, fieldY - 3, fieldW + 6, fieldH + 6);
+      ctx.strokeStyle = '#20292d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(fieldX - 6, fieldY - 6, fieldW + 12, fieldH + 12);
     }
 
     function drawObstacles() {
       obstacles.forEach(ob => {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-        ctx.fillRect(ob.x + 5, ob.y + 8, ob.w, ob.h);
-
         if (ob.destructible) {
-          ctx.fillStyle = '#4a2e16';
-          ctx.fillRect(ob.x, ob.y + 4, ob.w, ob.h);
-
-          ctx.fillStyle = ob.hitFlash > 0 ? '#ffffff' : '#6e4520';
-          ctx.fillRect(ob.x, ob.y, ob.w, ob.h - 4);
-
-          ctx.strokeStyle = ob.hp === 1 ? '#ff5e57' : '#ff9f1a';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(ob.x + 1, ob.y + 1, ob.w - 2, ob.h - 6);
-
-          if (ob.hp < ob.maxHp) {
-            ctx.strokeStyle = '#1a0e06';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(ob.x + ob.w * 0.2, ob.y + 2);
-            ctx.lineTo(ob.x + ob.w * 0.48, ob.y + ob.h * 0.5);
-            ctx.lineTo(ob.x + ob.w * 0.35, ob.y + ob.h - 6);
-            if (ob.hp === 1) {
-              ctx.moveTo(ob.x + ob.w * 0.8, ob.y + 2);
-              ctx.lineTo(ob.x + ob.w * 0.52, ob.y + ob.h * 0.45);
-              ctx.lineTo(ob.x + ob.w * 0.72, ob.y + ob.h - 6);
-            }
-            ctx.stroke();
-          }
+          Textures.drawDestructibleTile(ctx, ob);
         } else {
-          ctx.fillStyle = '#25313a';
-          ctx.fillRect(ob.x, ob.y + 4, ob.w, ob.h);
-
-          ctx.fillStyle = '#3f505c';
-          ctx.fillRect(ob.x, ob.y, ob.w, ob.h - 4);
-
-          ctx.fillStyle = '#586e7d';
-          ctx.fillRect(ob.x, ob.y, ob.w, 2);
+          Textures.drawSteelTile(ctx, ob.x, ob.y, ob.w, ob.h);
         }
       });
     }
@@ -1415,123 +1744,164 @@
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(target.x, target.y);
         ctx.strokeStyle = p.color;
-        ctx.globalAlpha = p.chargeRatio >= 1 ? 0.45 : 0.14;
+        ctx.globalAlpha = p.chargeRatio >= 1 ? 0.55 : 0.16;
         ctx.lineWidth = p.chargeRatio >= 1 ? 2.5 : 1.5;
         ctx.setLineDash([5, 5]);
         ctx.stroke();
         ctx.setLineDash([]);
 
         ctx.beginPath();
-        ctx.arc(target.x, target.y, TANK_RADIUS + 8, 0, Math.PI * 2);
+        ctx.arc(target.x, target.y, tankRadius + 7, 0, Math.PI * 2);
         ctx.strokeStyle = p.color;
-        ctx.globalAlpha = p.chargeRatio >= 1 ? 0.75 : 0.32;
+        ctx.globalAlpha = p.chargeRatio >= 1 ? 0.8 : 0.35;
         ctx.lineWidth = p.chargeRatio >= 1 ? 2.5 : 1.5;
         ctx.stroke();
         ctx.restore();
       });
     }
 
+    // タンクフォース風の重厚なドット・アーケード戦車描画
     function drawTank(p, now) {
       const isInvuln = now < p.invulnUntil;
       if (isInvuln && Math.floor(now / 70) % 2 === 0) return;
 
       const isDashing = now < p.dashUntil;
+      const sc = tankRadius / 17; // マス目サイズに応じたスケール
 
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      ctx.beginPath();
-      ctx.arc(0, 0, TANK_RADIUS + 4, 0, Math.PI * 2);
-      ctx.strokeStyle = isDashing ? '#ffffff' : p.color;
-      ctx.globalAlpha = isDashing ? 0.9 : 0.45;
-      ctx.lineWidth = isDashing ? 2.5 : 1.5;
-      ctx.stroke();
-      ctx.globalAlpha = 1.0;
-
+      // チャージゲージリング
       if (p.chargeRatio > 0.08) {
         ctx.beginPath();
-        ctx.arc(0, 0, TANK_RADIUS + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.chargeRatio);
+        ctx.arc(0, 0, tankRadius + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.chargeRatio);
         ctx.strokeStyle = p.chargeRatio >= 1 ? '#ffffff' : '#ffd32a';
         ctx.lineWidth = p.chargeRatio >= 1 ? 3.5 : 2.5;
-        ctx.shadowBlur = p.chargeRatio >= 1 ? 16 : 6;
-        ctx.shadowColor = p.color;
+        ctx.shadowBlur = p.chargeRatio >= 1 ? 14 : 5;
+        ctx.shadowColor = '#ffd32a';
         ctx.stroke();
         ctx.shadowBlur = 0;
       }
 
+      // 地面の影
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(3 * sc, 4 * sc, 17 * sc, 15 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 1. 車体（移動方向 bodyAngle に回転）
       ctx.save();
       ctx.rotate(p.bodyAngle);
-      ctx.shadowBlur = isDashing ? 20 : 10;
-      ctx.shadowColor = p.color;
+      ctx.scale(sc, sc);
 
-      ctx.fillStyle = '#18222b';
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-14, -14, 28, 7, 3);
-      ctx.roundRect(-14, 7, 28, 7, 3);
-      ctx.fill();
-      ctx.stroke();
+      if (isDashing) {
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = '#ffffff';
+      }
 
-      ctx.fillStyle = '#1d2a35';
-      ctx.beginPath();
-      ctx.roundRect(-11, -9, 22, 18, 4);
-      ctx.fill();
-      ctx.stroke();
+      // 左右キャタピラ（黒＋動く履帯の溝）
+      for (const side of [-14, 7]) {
+        ctx.fillStyle = '#15191c';
+        ctx.fillRect(-15, side, 30, 7);
+        ctx.strokeStyle = '#090b0c';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-15, side, 30, 7);
 
+        ctx.fillStyle = '#4e595e';
+        const offset = Math.floor(p.treadPhase);
+        for (let tx = -13 + (offset % 6); tx < 13; tx += 6) {
+          ctx.fillRect(tx, side + 1, 3, 5);
+        }
+      }
+
+      // 装甲ボディ（チームカラー＋立体ハイライト）
+      ctx.fillStyle = '#111';
+      ctx.fillRect(-12, -10, 24, 20);
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.moveTo(10, 0);
-      ctx.lineTo(5, -3.5);
-      ctx.lineTo(5, 3.5);
-      ctx.closePath();
-      ctx.fill();
+      ctx.fillRect(-11, -9, 22, 18);
+
+      // ボディ上部の光沢＆暗影（アーケード調の金属感）
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(-10, -8, 20, 4);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(-10, 5, 20, 4);
+
+      // 前方ヘッドライト
+      ctx.fillStyle = '#fff9c4';
+      ctx.fillRect(9, -7, 2.5, 3);
+      ctx.fillRect(9, 4, 2.5, 3);
 
       ctx.shadowBlur = 0;
       ctx.restore();
 
+      // 2. 砲塔＆砲身（オート照準 turretAngle に回転）
       ctx.save();
       ctx.rotate(p.turretAngle);
-      ctx.shadowBlur = 12;
-      ctx.shadowColor = p.color;
+      ctx.scale(sc, sc);
 
-      ctx.fillStyle = p.color;
-      ctx.fillRect(4, -3, 18, 6);
+      // 砲身の影＋本体
+      ctx.fillStyle = '#111';
+      ctx.fillRect(4, -4, 19, 8);
+      ctx.fillStyle = '#cfd8dc';
+      ctx.fillRect(5, -3, 17, 6);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(18, -2, 4, 4);
+      ctx.fillRect(5, -2.5, 16, 2);
+      // 砲口マズルブレーキ
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(19, -3.5, 4, 7);
 
+      // チャージ中の砲口エネルギー球
       if (p.chargeRatio > 0.1) {
         const orbR = 3 + p.chargeRatio * 7;
         ctx.beginPath();
-        ctx.arc(23, 0, orbR, 0, Math.PI * 2);
-        ctx.fillStyle = p.chargeRatio >= 1 ? '#ffffff' : p.color;
-        ctx.shadowBlur = 18;
+        ctx.arc(24, 0, orbR, 0, Math.PI * 2);
+        ctx.fillStyle = p.chargeRatio >= 1 ? '#ffffff' : '#ffd32a';
+        ctx.shadowBlur = 16;
         ctx.shadowColor = p.color;
         ctx.fill();
+        ctx.shadowBlur = 0;
       }
 
+      // 砲塔ドーム
       ctx.beginPath();
-      ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#111';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
       ctx.fillStyle = p.color;
       ctx.fill();
-      ctx.strokeStyle = '#0d141b';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
 
-      ctx.shadowBlur = 0;
+      // ハッチハイライト
+      ctx.beginPath();
+      ctx.arc(-2, -2, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fill();
+
       ctx.restore();
 
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 10px sans-serif';
+      // プレイヤー番号（黒縁取り付きで見やすく）
+      ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(p.isCpu ? `C${p.num}` : `P${p.num}`, 0, -TANK_RADIUS - 13);
+      const label = p.isCpu ? `C${p.num}` : `P${p.num}`;
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 3;
+      ctx.strokeText(label, 0, -tankRadius - 10);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(label, 0, -tankRadius - 10);
 
+      // ライフドット
       const dotGap = 6;
       const startX = -((p.life - 1) * dotGap) / 2;
       for (let h = 0; h < p.life; h++) {
         ctx.beginPath();
-        ctx.arc(startX + h * dotGap, TANK_RADIUS + 12, 2.2, 0, Math.PI * 2);
+        ctx.arc(startX + h * dotGap, tankRadius + 10, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#000';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(startX + h * dotGap, tankRadius + 10, 1.8, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
       }
@@ -1548,7 +1918,7 @@
             ctx.moveTo(b.trail[i - 1].x, b.trail[i - 1].y);
             ctx.lineTo(b.trail[i].x, b.trail[i].y);
             ctx.strokeStyle = b.color;
-            ctx.globalAlpha = ratio * 0.85;
+            ctx.globalAlpha = ratio * 0.75;
             ctx.lineWidth = ratio * 5;
             ctx.lineCap = 'round';
             ctx.stroke();
@@ -1556,13 +1926,19 @@
           ctx.globalAlpha = 1.0;
         }
 
+        // 砲弾の外輪＆白熱コア
         ctx.beginPath();
-        ctx.arc(b.x, b.y, 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.shadowBlur = 14;
+        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
+        ctx.shadowBlur = 12;
         ctx.shadowColor = b.color;
         ctx.fill();
         ctx.shadowBlur = 0;
+
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
       });
     }
 
@@ -1576,8 +1952,8 @@
         ctx.moveTo(l.x1, l.y1);
         ctx.lineTo(l.x2, l.y2);
         ctx.strokeStyle = l.color;
-        ctx.globalAlpha = ratio * 0.75;
-        ctx.lineWidth = 18 * ratio;
+        ctx.globalAlpha = ratio * 0.8;
+        ctx.lineWidth = 20 * ratio;
         ctx.shadowBlur = 24;
         ctx.shadowColor = l.color;
         ctx.stroke();
@@ -1587,42 +1963,45 @@
         ctx.lineTo(l.x2, l.y2);
         ctx.strokeStyle = '#ffffff';
         ctx.globalAlpha = ratio;
-        ctx.lineWidth = 6 * ratio;
+        ctx.lineWidth = 7 * ratio;
         ctx.stroke();
 
         ctx.restore();
       });
     }
 
+    // アーケード風の火球爆発エフェクト
     function drawEffects() {
       explosions.forEach(ex => {
         const alpha = ex.life / ex.maxLife;
         ctx.save();
+
+        // 外側の赤橙リング
         ctx.beginPath();
         ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2);
-        ctx.strokeStyle = ex.color;
+        ctx.fillStyle = ex.big ? '#ff4d24' : '#ff8c24';
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffd32a';
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = ex.big ? 3.5 : 2;
-        ctx.shadowBlur = 16;
-        ctx.shadowColor = ex.color;
+        ctx.lineWidth = ex.big ? 4 : 2.5;
         ctx.stroke();
 
-        if (ex.big) {
-          ctx.beginPath();
-          ctx.arc(ex.x, ex.y, ex.r * 0.45, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffffff';
-          ctx.globalAlpha = alpha * 0.65;
-          ctx.fill();
-        }
+        // 中央の白熱火球
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, ex.r * 0.52, 0, Math.PI * 2);
+        ctx.fillStyle = '#fffbe6';
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.fill();
+
         ctx.restore();
       });
 
       particles.forEach(pt => {
         ctx.globalAlpha = pt.life / pt.maxLife;
         ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
       });
       ctx.globalAlpha = 1.0;
     }
@@ -1635,13 +2014,14 @@
 
       ctx.save();
       if (shakeTimer > 0) {
-        const sx = (Math.random() - 0.5) * 7;
-        const sy = (Math.random() - 0.5) * 7;
+        const sx = (Math.random() - 0.5) * shakeIntensity;
+        const sy = (Math.random() - 0.5) * shakeIntensity;
         ctx.translate(sx, sy);
         shakeTimer--;
+        if (shakeTimer === 0) shakeIntensity = 7;
       }
 
-      drawGrid();
+      drawField();
       drawObstacles();
       drawAimReticles(alivePlayers);
       drawLasers();
@@ -1651,29 +2031,33 @@
       ctx.restore();
 
       killLogs.forEach((log, idx) => {
-        ctx.fillStyle = log.color;
-        ctx.globalAlpha = Math.min(1, log.timer / 30);
         ctx.font = 'bold 13px sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText(log.text, canvas.width - WALL_PAD - 10, WALL_PAD + 22 + idx * 20);
+        ctx.globalAlpha = Math.min(1, log.timer / 30);
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 3;
+        ctx.strokeText(log.text, fieldX + fieldW - 8, fieldY + 20 + idx * 20);
+        ctx.fillStyle = log.color;
+        ctx.fillText(log.text, fieldX + fieldW - 8, fieldY + 20 + idx * 20);
         ctx.globalAlpha = 1.0;
       });
 
       if (gameState === 'waiting') {
-        ctx.fillStyle = 'rgba(13, 20, 27, 0.72)';
+        ctx.fillStyle = 'rgba(12, 18, 15, 0.82)';
         ctx.fillRect(canvas.width / 2 - 230, canvas.height / 2 - 34, 460, 68);
-        ctx.strokeStyle = '#364958';
+        ctx.strokeStyle = '#6c7c85';
+        ctx.lineWidth = 2;
         ctx.strokeRect(canvas.width / 2 - 230, canvas.height / 2 - 34, 460, 68);
-        ctx.fillStyle = '#e6edf3';
+        ctx.fillStyle = '#f0f4f1';
         ctx.font = 'bold 17px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('QRから参加後「バトル開始」を押してください', canvas.width / 2, canvas.height / 2);
       } else if (gameState === 'gameover') {
-        ctx.fillStyle = 'rgba(10, 15, 20, 0.82)';
+        ctx.fillStyle = 'rgba(10, 15, 12, 0.86)';
         ctx.fillRect(canvas.width / 2 - 220, canvas.height / 2 - 48, 440, 96);
         ctx.strokeStyle = '#FFD32A';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
         ctx.strokeRect(canvas.width / 2 - 220, canvas.height / 2 - 48, 440, 96);
         ctx.fillStyle = '#FFD32A';
         ctx.font = 'bold 28px sans-serif';
