@@ -56,11 +56,6 @@
       border: none; border-radius: 8px; font-size: 14px; font-weight: bold;
       cursor: pointer; margin: 5px 0; letter-spacing: 0.5px;
     }
-    button.sub-btn {
-      width: 100%; padding: 6px; background: #263442; color: #dce7f3;
-      border: 1px solid #3a4f63; border-radius: 6px; font-size: 12px;
-      font-weight: bold; cursor: pointer; margin: 2px 0;
-    }
     button:active { opacity: 0.75; }
     .count-val { font-size: 14px; font-weight: bold; min-width: 22px; color: #fff; }
     input[type="number"], select {
@@ -111,13 +106,18 @@
 
     <div style="display: flex; gap: 6px; width: 100%;">
       <div class="controls" style="flex: 1;">
-        <div class="control-label">跳弾回数</div>
-        <input type="number" id="bounce-input" value="2" min="0" max="6" step="1" onchange="updateSettings()">
+        <div class="control-label">移動速度</div>
+        <input type="number" id="tank-speed-input" value="2.0" min="0.5" max="10" step="0.2" oninput="updateSettings()" onchange="updateSettings()">
       </div>
       <div class="controls" style="flex: 1;">
         <div class="control-label">弾の速度</div>
-        <input type="number" id="bullet-speed-input" value="9" min="4" max="20" step="1" onchange="updateSettings()">
+        <input type="number" id="bullet-speed-input" value="5" min="2" max="20" step="0.5" oninput="updateSettings()" onchange="updateSettings()">
       </div>
+    </div>
+
+    <div class="controls">
+      <div class="control-label">跳弾回数</div>
+      <input type="number" id="bounce-input" value="2" min="0" max="6" step="1" oninput="updateSettings()" onchange="updateSettings()">
     </div>
 
     <div id="player-list"></div>
@@ -147,18 +147,18 @@
       return `hsl(${hue}, 90%, 62%)`;
     }
 
-    // ゲーム設定
+    // ゲーム設定（ゆっくりめの初期値）
     let initialLife = 3;
     let maxBounces = 2;
-    let bulletSpeed = 9;
+    let tankSpeed = 2.0;
+    let bulletSpeed = 5.0;
     let currentMap = 'arena';
 
     const TANK_RADIUS = 17;
-    const TANK_SPEED = 3.6;
-    const DASH_MULT = 2.6;
-    const DASH_DURATION_MS = 220;
+    const DASH_MULT = 2.0;
+    const DASH_DURATION_MS = 240;
     const DASH_COOLDOWN_MS = 1600;
-    const FIRE_COOLDOWN_MS = 320;
+    const FIRE_COOLDOWN_MS = 380;
     const MAX_ACTIVE_BULLETS_PER_PLAYER = 4;
 
     const players = {};
@@ -183,7 +183,6 @@
       canvas.width = wrap.clientWidth;
       canvas.height = wrap.clientHeight - 36;
       buildObstacles();
-      // 画面リサイズ時にタンクが壁に埋まらないよう補正
       Object.values(players).forEach(p => {
         const clamped = resolveTankWalls(p.x, p.y, TANK_RADIUS);
         p.x = clamped.x;
@@ -192,7 +191,7 @@
     }
     window.addEventListener('resize', resizeCanvas);
 
-    // マップ障害物生成（画像風の非対称ブロック配置など）
+    // マップ障害物生成
     function buildObstacles() {
       const w = canvas.width;
       const h = canvas.height;
@@ -209,7 +208,6 @@
       });
 
       if (currentMap === 'arena') {
-        // 添付画像に近いレイアウト
         obstacles = [
           rect(0.24, 0.14, 0.035, 0.34),
           rect(0.54, 0.17, 0.16, 0.055),
@@ -260,7 +258,6 @@
       return i;
     }
 
-    // 壁・他タンクと重ならない安全なスポーン座標を探索
     function findSafeSpawn(ignoreId = null) {
       const minX = WALL_PAD + TANK_RADIUS + 18;
       const maxX = canvas.width - WALL_PAD - TANK_RADIUS - 18;
@@ -360,10 +357,26 @@
     }
 
     function updateSettings() {
-      const b = parseInt(document.getElementById('bounce-input').value, 10);
-      if (!isNaN(b)) maxBounces = Math.max(0, Math.min(6, b));
+      const t = parseFloat(document.getElementById('tank-speed-input').value);
+      if (!isNaN(t) && t >= 0.5) {
+        tankSpeed = Math.max(0.5, Math.min(10, t));
+      }
       const s = parseFloat(document.getElementById('bullet-speed-input').value);
-      if (!isNaN(s)) bulletSpeed = Math.max(4, Math.min(20, s));
+      if (!isNaN(s) && s >= 2) {
+        bulletSpeed = Math.max(2, Math.min(20, s));
+        // すでに飛んでいる弾の速度も即座に反映
+        bullets.forEach(b => {
+          const cur = Math.hypot(b.vx, b.vy);
+          if (cur > 0) {
+            b.vx = (b.vx / cur) * bulletSpeed;
+            b.vy = (b.vy / cur) * bulletSpeed;
+          }
+        });
+      }
+      const b = parseInt(document.getElementById('bounce-input').value, 10);
+      if (!isNaN(b)) {
+        maxBounces = Math.max(0, Math.min(6, b));
+      }
     }
 
     function startGame() {
@@ -420,7 +433,6 @@
 
     peer.on('connection', (conn) => {
       const p = createPlayerObj(conn.peer, conn, false);
-      // 試合中に途中参加した場合は即座に参戦可能（無敵1.5秒付き）
       if (gameState === 'playing') {
         p.invulnUntil = Date.now() + 1500;
       }
@@ -499,7 +511,6 @@
       });
     }
 
-    // 弾発射処理
     function tryFire(p) {
       if (gameState !== 'playing' || !p.alive) return;
       const now = Date.now();
@@ -525,7 +536,6 @@
         bornAt: now
       });
 
-      // マズルフラッシュ粒子
       for (let i = 0; i < 4; i++) {
         const ang = p.angle + (Math.random() - 0.5) * 0.7;
         const spd = 2 + Math.random() * 2.5;
@@ -576,7 +586,6 @@
       if (big) shakeTimer = 10;
     }
 
-    // 円（タンク）と外枠・障害物（矩形）の押し戻し
     function resolveTankWalls(x, y, r) {
       let nx = Math.max(WALL_PAD + r, Math.min(canvas.width - WALL_PAD - r, x));
       let ny = Math.max(WALL_PAD + r, Math.min(canvas.height - WALL_PAD - r, y));
@@ -593,7 +602,6 @@
             nx += (dx / dist) * push;
             ny += (dy / dist) * push;
           } else {
-            // 中心が矩形内部に入ってしまった場合の脱出
             const dl = nx - ob.x;
             const dr = (ob.x + ob.w) - nx;
             const dt = ny - ob.y;
@@ -609,12 +617,10 @@
       return { x: nx, y: ny };
     }
 
-    // CPU AI（ターゲット追尾・障害物回避・弾回避・射撃）
     function updateCpuAI(alivePlayers, now) {
       alivePlayers.forEach(p => {
         if (!p.isCpu) return;
 
-        // 最も近い敵を探す
         let target = null;
         let minDist = Infinity;
         for (const other of alivePlayers) {
@@ -639,7 +645,6 @@
         let moveX = 0;
         let moveY = 0;
 
-        // 距離に応じた前進・後退＋横移動
         if (minDist > 260) {
           moveX += Math.cos(toTargetAngle) * 0.85;
           moveY += Math.sin(toTargetAngle) * 0.85;
@@ -647,11 +652,9 @@
           moveX -= Math.cos(toTargetAngle) * 0.85;
           moveY -= Math.sin(toTargetAngle) * 0.85;
         }
-        // 横ストレーフ
         moveX += Math.cos(toTargetAngle + Math.PI / 2 * p.cpuStrafeDir) * 0.7;
         moveY += Math.sin(toTargetAngle + Math.PI / 2 * p.cpuStrafeDir) * 0.7;
 
-        // 迫ってくる敵弾を回避
         for (const b of bullets) {
           if (b.ownerId === p.id) continue;
           const dx = p.x - b.x;
@@ -660,7 +663,6 @@
           if (dist < 130) {
             const dot = dx * b.vx + dy * b.vy;
             if (dot > 0) {
-              // 弾の進行方向に対して垂直に逃げる
               const cross = b.vx * dy - b.vy * dx;
               const evadeAng = Math.atan2(b.vy, b.vx) + (cross >= 0 ? Math.PI / 2 : -Math.PI / 2);
               moveX += Math.cos(evadeAng) * 1.8;
@@ -674,7 +676,6 @@
           }
         }
 
-        // 外壁・障害物からの反発ベクトル
         const margin = 55;
         if (p.x < WALL_PAD + margin) moveX += 1.2;
         if (p.x > canvas.width - WALL_PAD - margin) moveX -= 1.2;
@@ -699,20 +700,17 @@
           p.inputX = 0; p.inputY = 0;
         }
 
-        // 砲塔は敵を少し予測して狙う
         const leadTime = Math.min(20, minDist / bulletSpeed);
-        const aimX = target.x + (target.inputX || 0) * TANK_SPEED * leadTime * 0.4;
-        const aimY = target.y + (target.inputY || 0) * TANK_SPEED * leadTime * 0.4;
+        const aimX = target.x + (target.inputX || 0) * tankSpeed * leadTime * 0.4;
+        const aimY = target.y + (target.inputY || 0) * tankSpeed * leadTime * 0.4;
         const desiredAngle = Math.atan2(aimY - p.y, aimX - p.x);
 
-        // 滑らかに旋回
         let diff = desiredAngle - p.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        p.angle += Math.max(-0.14, Math.min(0.14, diff));
+        p.angle += Math.max(-0.11, Math.min(0.11, diff));
 
-        // 照準が合ったら発射
-        if (Math.abs(diff) < 0.28 && Math.random() < 0.08) {
+        if (Math.abs(diff) < 0.28 && Math.random() < 0.06) {
           tryFire(p);
         }
       });
@@ -727,7 +725,6 @@
         updateCpuAI(alivePlayers, now);
       }
 
-      // タンク移動＆連射
       alivePlayers.forEach(p => {
         const isDashing = now < p.dashUntil;
         let vx = p.inputX;
@@ -735,7 +732,6 @@
         const mag = Math.hypot(vx, vy);
 
         if (isDashing && mag < 0.15) {
-          // スティックニュートラルでのダッシュは向いている方向へ
           vx = Math.cos(p.angle);
           vy = Math.sin(p.angle);
         } else if (mag > 1) {
@@ -743,7 +739,7 @@
           vy /= mag;
         }
 
-        const speed = TANK_SPEED * (isDashing ? DASH_MULT : 1.0);
+        const speed = tankSpeed * (isDashing ? DASH_MULT : 1.0);
         const moved = resolveTankWalls(p.x + vx * speed, p.y + vy * speed, TANK_RADIUS);
         p.x = moved.x;
         p.y = moved.y;
@@ -753,7 +749,6 @@
         }
       });
 
-      // タンク同士の押し出し
       for (let i = 0; i < alivePlayers.length; i++) {
         for (let j = i + 1; j < alivePlayers.length; j++) {
           const a = alivePlayers[i];
@@ -774,7 +769,6 @@
         }
       }
 
-      // 弾の更新・壁反射・命中判定
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         const prevX = b.x;
@@ -785,7 +779,6 @@
         let bounced = false;
         let destroy = false;
 
-        // 外壁反射
         if (b.x < WALL_PAD + 3) {
           b.x = WALL_PAD + 3; b.vx = Math.abs(b.vx); bounced = true;
         } else if (b.x > canvas.width - WALL_PAD - 3) {
@@ -797,7 +790,6 @@
           b.y = canvas.height - WALL_PAD - 3; b.vy = -Math.abs(b.vy); bounced = true;
         }
 
-        // 障害物反射
         for (const ob of obstacles) {
           if (b.x >= ob.x - 3 && b.x <= ob.x + ob.w + 3 && b.y >= ob.y - 3 && b.y <= ob.y + ob.h + 3) {
             const fromLeft = prevX < ob.x - 2;
@@ -812,7 +804,6 @@
               b.vy = -b.vy;
               b.y = fromTop ? ob.y - 4 : ob.y + ob.h + 4;
             } else {
-              // 角などに斜めに入った場合
               const dl = Math.abs(b.x - ob.x);
               const dr = Math.abs(b.x - (ob.x + ob.w));
               const dt = Math.abs(b.y - ob.y);
@@ -831,7 +822,6 @@
         if (bounced) {
           if (b.bouncesLeft > 0) {
             b.bouncesLeft--;
-            // 跳弾スパーク
             for (let k = 0; k < 5; k++) {
               const ang = Math.random() * Math.PI * 2;
               particles.push({
@@ -848,10 +838,9 @@
         b.trail.push({ x: b.x, y: b.y });
         if (b.trail.length > 14) b.trail.shift();
 
-        // タンクへの命中判定
         if (!destroy && gameState === 'playing') {
           for (const p of alivePlayers) {
-            if (p.id === b.ownerId) continue; // 自爆なし（快適性重視）
+            if (p.id === b.ownerId) continue;
             if (now < p.invulnUntil) continue;
 
             if (Math.hypot(b.x - p.x, b.y - p.y) < TANK_RADIUS + 5) {
@@ -891,12 +880,11 @@
           }
         }
 
-        if (destroy || now - b.bornAt > 7000) {
+        if (destroy || now - b.bornAt > 9000) {
           bullets.splice(i, 1);
         }
       }
 
-      // エフェクト更新
       for (let i = explosions.length - 1; i >= 0; i--) {
         const ex = explosions[i];
         ex.life--;
@@ -942,7 +930,6 @@
       ctx.fillStyle = '#0d141b';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 細かいタクティカルグリッド
       const step = 28;
       ctx.strokeStyle = 'rgba(130, 175, 200, 0.065)';
       ctx.lineWidth = 1;
@@ -957,7 +944,6 @@
       }
       ctx.stroke();
 
-      // 外枠フレーム
       ctx.strokeStyle = '#364958';
       ctx.lineWidth = 4;
       ctx.strokeRect(WALL_PAD, WALL_PAD, canvas.width - WALL_PAD * 2, canvas.height - WALL_PAD * 2);
@@ -965,19 +951,15 @@
 
     function drawObstacles() {
       obstacles.forEach(ob => {
-        // ドロップシャドウ
         ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
         ctx.fillRect(ob.x + 5, ob.y + 8, ob.w, ob.h);
 
-        // 下部側面（立体感）
         ctx.fillStyle = '#25313a';
         ctx.fillRect(ob.x, ob.y + 4, ob.w, ob.h);
 
-        // 上面ブロック
         ctx.fillStyle = '#3f505c';
         ctx.fillRect(ob.x, ob.y, ob.w, ob.h - 4);
 
-        // 上辺ハイライト
         ctx.fillStyle = '#586e7d';
         ctx.fillRect(ob.x, ob.y, ob.w, 2);
       });
@@ -992,7 +974,6 @@
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      // 外周リング（画像風のタクティカルリング）
       ctx.beginPath();
       ctx.arc(0, 0, TANK_RADIUS + 4, 0, Math.PI * 2);
       ctx.strokeStyle = isDashing ? '#ffffff' : p.color;
@@ -1001,15 +982,12 @@
       ctx.stroke();
       ctx.globalAlpha = 1.0;
 
-      // 回転（車体＋砲塔）
       ctx.save();
       ctx.rotate(p.angle);
 
-      // ネオン発光
       ctx.shadowBlur = isDashing ? 20 : 12;
       ctx.shadowColor = p.color;
 
-      // キャタピラ（左右）
       ctx.fillStyle = '#18222b';
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 2;
@@ -1019,20 +997,17 @@
       ctx.fill();
       ctx.stroke();
 
-      // ボディ
       ctx.fillStyle = '#1d2a35';
       ctx.beginPath();
       ctx.roundRect(-11, -9, 22, 18, 4);
       ctx.fill();
       ctx.stroke();
 
-      // 砲身
       ctx.fillStyle = p.color;
       ctx.fillRect(4, -3, 18, 6);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(18, -2, 4, 4);
 
-      // 中央砲塔ドーム
       ctx.beginPath();
       ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
       ctx.fillStyle = p.color;
@@ -1041,14 +1016,12 @@
       ctx.shadowBlur = 0;
       ctx.restore();
 
-      // プレイヤー番号＆ライフバー
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(p.isCpu ? `C${p.num}` : `P${p.num}`, 0, -TANK_RADIUS - 12);
 
-      // 小さなHPドット
       const dotGap = 6;
       const startX = -((p.life - 1) * dotGap) / 2;
       for (let h = 0; h < p.life; h++) {
@@ -1063,7 +1036,6 @@
 
     function drawBullets() {
       bullets.forEach(b => {
-        // 光の尾（トレイル）
         if (b.trail.length > 1) {
           for (let i = 1; i < b.trail.length; i++) {
             const ratio = i / b.trail.length;
@@ -1079,7 +1051,6 @@
           ctx.globalAlpha = 1.0;
         }
 
-        // 弾頭コア
         ctx.beginPath();
         ctx.arc(b.x, b.y, 4.2, 0, Math.PI * 2);
         ctx.fillStyle = '#ffffff';
@@ -1143,7 +1114,6 @@
       drawEffects();
       ctx.restore();
 
-      // キルログ（右上）
       killLogs.forEach((log, idx) => {
         ctx.fillStyle = log.color;
         ctx.globalAlpha = Math.min(1, log.timer / 30);
