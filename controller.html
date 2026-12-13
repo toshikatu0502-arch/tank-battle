@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>タンクバトル コントローラー</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #0d141b; color: #fff; font-family: 'Courier New', sans-serif;
+      touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+      overflow: hidden; position: fixed; inset: 0;
+    }
+    #gamepad-frame {
+      width: 100%; height: 100%; box-sizing: border-box;
+      border: 4px solid #364958;
+      background: linear-gradient(180deg, #131d26 0%, #0b1117 100%);
+      display: flex; flex-direction: column; position: relative;
+    }
+    #top-bar {
+      height: 36px; background: #182532; border-bottom: 2px solid #364958;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0 16px; z-index: 10;
+    }
+    #info { font-size: 15px; font-weight: bold; letter-spacing: 1px; }
+    #life-info { font-size: 14px; font-weight: bold; color: #ff5e57; margin-left: 12px; }
+    #fs-btn {
+      padding: 4px 12px; background: #0d141b; color: #9fb3c8;
+      border: 1px solid #4a6378; border-radius: 4px;
+      font-size: 11px; font-weight: bold; cursor: pointer;
+    }
+    canvas { flex: 1; width: 100%; height: 100%; display: block; }
+    #rotate-notice {
+      display: none; position: fixed; inset: 0; background: rgba(11, 17, 23, 0.96);
+      z-index: 100; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; padding: 20px;
+    }
+    @media screen and (orientation: portrait) {
+      #rotate-notice { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div id="rotate-notice">
+    <div style="font-size: 40px; margin-bottom: 12px;">📱↻</div>
+    <div style="font-size: 18px; font-weight: bold;">スマホを横向きにしてください</div>
+    <div style="font-size: 13px; color: #9fb3c8; margin-top: 6px;">左手：移動＆照準 ／ 右手：FIRE・DASH</div>
+  </div>
+
+  <div id="gamepad-frame">
+    <div id="top-bar">
+      <div>
+        <span id="info">CONNECTING...</span>
+        <span id="life-info"></span>
+      </div>
+      <button id="fs-btn" onclick="enterFullscreen()">FULL SCREEN</button>
+    </div>
+    <canvas id="padCanvas"></canvas>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const hostId = urlParams.get('host');
+    const infoEl = document.getElementById('info');
+    const lifeEl = document.getElementById('life-info');
+    const fsBtn = document.getElementById('fs-btn');
+    const canvas = document.getElementById('padCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let playerColor = '#5AC8FA';
+    let isDead = false;
+    let damageFlash = 0;
+    let dashFlash = 0;
+    let conn = null;
+
+    // 左側：バーチャルジョイスティック
+    let stickZone = { x: 20, y: 16, w: 200, h: 200 };
+    let stickActive = false;
+    let stickTouchId = null;
+    let stickOriginX = 0;
+    let stickOriginY = 0;
+    let stickKnobX = 0;
+    let stickKnobY = 0;
+    let stickMaxR = 64;
+    let vecX = 0;
+    let vecY = 0;
+
+    // 右側：B（DASH） / A（FIRE）ボタン
+    const buttons = [
+      { id: 'B', label: 'B', sub: 'DASH', x: 0, y: 0, r: 36, pressed: false, touchId: null },
+      { id: 'A', label: 'A', sub: 'FIRE', x: 0, y: 0, r: 42, pressed: false, touchId: null }
+    ];
+
+    const DASH_COOLDOWN_MS = 1600;
+    let lastDashTime = 0;
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const marginX = Math.max(22, w * 0.03);
+      const marginY = Math.max(14, h * 0.05);
+      const splitX = w * 0.56;
+
+      stickZone = {
+        x: marginX,
+        y: marginY,
+        w: Math.max(120, splitX - marginX - 10),
+        h: Math.max(120, h - marginY * 2)
+      };
+      stickMaxR = Math.min(stickZone.w, stickZone.h) * 0.32;
+
+      if (!stickActive) {
+        stickOriginX = stickZone.x + stickZone.w / 2;
+        stickOriginY = stickZone.y + stickZone.h / 2;
+        stickKnobX = stickOriginX;
+        stickKnobY = stickOriginY;
+      }
+
+      // 右側ボタン配置
+      const rightW = w - splitX;
+      const baseR = Math.min(rightW * 0.19, h * 0.21);
+      const rightCX = splitX + rightW * 0.5;
+      const rightCY = h * 0.52;
+      const spacing = baseR * 2.4;
+
+      // B: DASH（左下）
+      buttons[0].x = rightCX - spacing * 0.5;
+      buttons[0].y = rightCY + baseR * 0.35;
+      buttons[0].r = baseR * 0.9;
+
+      // A: FIRE（右上・やや大きめ）
+      buttons[1].x = rightCX + spacing * 0.5;
+      buttons[1].y = rightCY - baseR * 0.25;
+      buttons[1].r = baseR * 1.08;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function enterFullscreen() {
+      const elem = document.documentElement;
+      if (elem.requestFullscreen) elem.requestFullscreen().catch(() => {});
+      else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+      fsBtn.style.display = 'none';
+    }
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) fsBtn.style.display = 'block';
+      setTimeout(resize, 100);
+    });
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (damageFlash > 0) {
+        ctx.fillStyle = `rgba(255, 59, 48, ${damageFlash * 0.04})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        damageFlash--;
+      }
+
+      const now = Date.now();
+      const dashRatio = Math.min(1, (now - lastDashTime) / DASH_COOLDOWN_MS);
+      const dashReady = dashRatio >= 1;
+
+      // --- 左側：スティックエリア ---
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+      ctx.beginPath();
+      ctx.roundRect(stickZone.x, stickZone.y, stickZone.w, stickZone.h, 14);
+      ctx.fill();
+      ctx.strokeStyle = dashFlash > 0 ? '#ffffff' : 'rgba(130, 175, 200, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // スティックベース円
+      ctx.beginPath();
+      ctx.arc(stickOriginX, stickOriginY, stickMaxR, 0, Math.PI * 2);
+      ctx.strokeStyle = stickActive ? playerColor : 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // ガイドライン（中心→ノブ）
+      if (stickActive) {
+        ctx.beginPath();
+        ctx.moveTo(stickOriginX, stickOriginY);
+        ctx.lineTo(stickKnobX, stickKnobY);
+        ctx.strokeStyle = playerColor;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      // ノブ本体
+      ctx.beginPath();
+      ctx.arc(stickKnobX, stickKnobY, 24, 0, Math.PI * 2);
+      ctx.fillStyle = stickActive ? playerColor : 'rgba(255, 255, 255, 0.18)';
+      ctx.shadowBlur = stickActive ? 16 : 0;
+      ctx.shadowColor = playerColor;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.beginPath();
+      ctx.arc(stickKnobX, stickKnobY, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      if (!stickActive) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('MOVE & AIM', stickZone.x + stickZone.w / 2, stickZone.y + stickZone.h - 14);
+      }
+
+      // --- 右側：B (DASH) / A (FIRE) ボタン ---
+      buttons.forEach(btn => {
+        const isFire = btn.id === 'A';
+        const activeColor = isFire ? '#ff5e57' : '#5ac8fa';
+        const baseFill = btn.pressed
+          ? activeColor
+          : (btn.id === 'B' && !dashReady ? '#1e2c38' : '#243544');
+
+        ctx.beginPath();
+        ctx.arc(btn.x, btn.y, btn.r, 0, Math.PI * 2);
+        ctx.fillStyle = baseFill;
+        ctx.shadowBlur = btn.pressed ? 18 : 6;
+        ctx.shadowColor = activeColor;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = (btn.id === 'B' && !dashReady) ? '#3a4f63' : activeColor;
+        ctx.stroke();
+
+        // DASHチャージリング
+        if (btn.id === 'B') {
+          ctx.beginPath();
+          ctx.arc(btn.x, btn.y, btn.r - 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * dashRatio);
+          ctx.strokeStyle = dashReady ? '#ffd32a' : 'rgba(255, 255, 255, 0.3)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${isFire ? 16 : 13}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(btn.sub, btn.x, btn.y);
+      });
+
+      // 撃破時オーバーレイ
+      if (isDead) {
+        ctx.fillStyle = 'rgba(11, 17, 23, 0.78)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ff5e57';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('DESTROYED', canvas.width / 2, canvas.height / 2 - 10);
+        ctx.fillStyle = '#9fb3c8';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('次のバトルをお待ちください', canvas.width / 2, canvas.height / 2 + 20);
+      }
+
+      if (dashFlash > 0) dashFlash--;
+      requestAnimationFrame(draw);
+    }
+    draw();
+
+    // 入力状態を定期送信（押しっぱなし移動・連射を安定化）
+    setInterval(() => {
+      if (conn && conn.open && !isDead) {
+        conn.send({
+          type: 'state',
+          vx: vecX,
+          vy: vecY,
+          firing: buttons[1].pressed
+        });
+      }
+    }, 33);
+
+    // PeerJS 接続
+    if (!hostId) {
+      infoEl.innerText = 'QR ERROR';
+    } else {
+      const peer = new Peer();
+      peer.on('open', () => {
+        conn = peer.connect(hostId);
+        conn.on('open', () => { infoEl.innerText = 'READY!'; });
+        conn.on('data', (data) => {
+          if (data.type === 'init') {
+            playerColor = data.color;
+            infoEl.style.color = data.color;
+            infoEl.innerText = `PLAYER ${data.num}`;
+            lifeEl.innerText = '♥'.repeat(data.life || 3);
+            isDead = false;
+          } else if (data.type === 'reset') {
+            isDead = false;
+            lifeEl.innerText = '♥'.repeat(data.life || 3);
+          } else if (data.type === 'hit') {
+            if (navigator.vibrate) navigator.vibrate(25);
+          } else if (data.type === 'damage') {
+            damageFlash = 12;
+            lifeEl.innerText = '♥'.repeat(data.life || 0);
+            if (navigator.vibrate) navigator.vibrate([70, 30, 70]);
+          } else if (data.type === 'dead') {
+            isDead = true;
+            lifeEl.innerText = 'OUT';
+            vecX = 0; vecY = 0;
+            if (navigator.vibrate) navigator.vibrate([120, 40, 200]);
+          }
+        });
+      });
+    }
+
+    function updateStickPos(tx, ty) {
+      const dx = tx - stickOriginX;
+      const dy = ty - stickOriginY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > stickMaxR) {
+        stickKnobX = stickOriginX + (dx / dist) * stickMaxR;
+        stickKnobY = stickOriginY + (dy / dist) * stickMaxR;
+        vecX = dx / dist;
+        vecY = dy / dist;
+      } else {
+        stickKnobX = tx;
+        stickKnobY = ty;
+        vecX = dx / stickMaxR;
+        vecY = dy / stickMaxR;
+      }
+    }
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (isDead) return;
+      const rect = canvas.getBoundingClientRect();
+
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const tx = t.clientX - rect.left;
+        const ty = t.clientY - rect.top;
+
+        // 1. 右側ボタン判定
+        let hitBtn = false;
+        for (const btn of buttons) {
+          if (btn.touchId === null && Math.hypot(tx - btn.x, ty - btn.y) <= btn.r + 16) {
+            btn.pressed = true;
+            btn.touchId = t.identifier;
+            hitBtn = true;
+
+            if (btn.id === 'A') {
+              if (navigator.vibrate) navigator.vibrate(18);
+              if (conn && conn.open) conn.send({ type: 'fire' });
+            } else if (btn.id === 'B') {
+              const now = Date.now();
+              if (now - lastDashTime >= DASH_COOLDOWN_MS) {
+                lastDashTime = now;
+                dashFlash = 14;
+                if (navigator.vibrate) navigator.vibrate(40);
+                if (conn && conn.open) conn.send({ type: 'dash' });
+              }
+            }
+            break;
+          }
+        }
+        if (hitBtn) continue;
+
+        // 2. 左側スティック判定（触った位置を中心に展開）
+        if (!stickActive && tx <= stickZone.x + stickZone.w + 20) {
+          stickActive = true;
+          stickTouchId = t.identifier;
+          stickOriginX = Math.max(stickZone.x + 30, Math.min(stickZone.x + stickZone.w - 30, tx));
+          stickOriginY = Math.max(stickZone.y + 30, Math.min(stickZone.y + stickZone.h - 30, ty));
+          updateStickPos(tx, ty);
+        }
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (isDead) return;
+      const rect = canvas.getBoundingClientRect();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (stickActive && t.identifier === stickTouchId) {
+          updateStickPos(t.clientX - rect.left, t.clientY - rect.top);
+        }
+      }
+    }, { passive: false });
+
+    const handleEnd = (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (stickActive && t.identifier === stickTouchId) {
+          stickActive = false;
+          stickTouchId = null;
+          stickOriginX = stickZone.x + stickZone.w / 2;
+          stickOriginY = stickZone.y + stickZone.h / 2;
+          stickKnobX = stickOriginX;
+          stickKnobY = stickOriginY;
+          vecX = 0;
+          vecY = 0;
+        }
+        for (const btn of buttons) {
+          if (btn.touchId === t.identifier) {
+            btn.pressed = false;
+            btn.touchId = null;
+          }
+        }
+      }
+    };
+    canvas.addEventListener('touchend', handleEnd);
+    canvas.addEventListener('touchcancel', handleEnd);
+  </script>
+</body>
+</html>
