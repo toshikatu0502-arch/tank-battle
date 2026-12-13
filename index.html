@@ -352,14 +352,12 @@
           playNoise(0.32, 1100, 'lowpass', 0.42, 140);
           playTone('sawtooth', 140, 40, 0.28, 0.30);
         },
-        // 相手に着弾したときの「ズドーン！」大き目SE
         hit() {
-          playTone('sine', 165, 32, 0.48, 0.92);       // 腹に響くサブベース
-          playTone('sawtooth', 140, 28, 0.40, 0.50);   // 重い砲撃の芯
-          playNoise(0.46, 1100, 'lowpass', 0.85, 85);  // 炸裂の衝撃波
-          playNoise(0.12, 2400, 'bandpass', 0.45, 400);// 初動の破裂アタック
+          playTone('sine', 165, 32, 0.48, 0.92);
+          playTone('sawtooth', 140, 28, 0.40, 0.50);
+          playNoise(0.46, 1100, 'lowpass', 0.85, 85);
+          playNoise(0.12, 2400, 'bandpass', 0.45, 400);
         },
-        // 撃破時の大爆発「ドゴォォォン！」SE
         explosion() {
           playTone('sine', 150, 22, 0.85, 1.0);
           playTone('sawtooth', 110, 20, 0.72, 0.58);
@@ -395,21 +393,18 @@
     }
 
     // ==========================================
-    // レトロアーケード風 タイルテクスチャ生成（外部画像不要）
+    // レトロアーケード風 タイルテクスチャ生成
     // ==========================================
     const Textures = (() => {
-      // 地面：タンクフォース風の暗い緑系石畳タイル
       function createGroundPattern(ctx) {
         const size = 48;
         const c = document.createElement('canvas');
         c.width = size; c.height = size;
         const g = c.getContext('2d');
 
-        // ベース（目地）
         g.fillStyle = '#253129';
         g.fillRect(0, 0, size, size);
 
-        // 小レンガ模様
         const bw = 12, bh = 8;
         for (let row = 0; row < size / bh; row++) {
           const offset = (row % 2) * (bw / 2);
@@ -419,7 +414,6 @@
             const v = ((row * 7 + col * 13) & 3);
             g.fillStyle = v === 0 ? '#394a3f' : (v === 1 ? '#34443a' : '#3d4f43');
             g.fillRect(x + 1, y + 1, bw - 2, bh - 2);
-            // 上辺ハイライト
             g.fillStyle = 'rgba(255,255,255,0.05)';
             g.fillRect(x + 1, y + 1, bw - 2, 1);
           }
@@ -427,17 +421,13 @@
         return ctx.createPattern(c, 'repeat');
       }
 
-      // 壊れない鉄ブロック（ボンバーマン＆タンクフォースの白銀スチール柱）
       function drawSteelTile(ctx, x, y, w, h) {
-        // 地面へのドロップシャドウ
         ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
         ctx.fillRect(x + 4, y + 5, w, h);
 
-        // 外枠ダークグレー
         ctx.fillStyle = '#2b3236';
         ctx.fillRect(x, y, w, h);
 
-        // 4分割の金属パネル（画像中央の白銀ブロック風）
         const pad = 2;
         const pw = (w - pad * 3) / 2;
         const ph = (h - pad * 3) / 2;
@@ -446,23 +436,18 @@
             const px = x + pad + c * (pw + pad);
             const py = y + pad + r * (ph + pad);
 
-            // ベベル下影
             ctx.fillStyle = '#5a666d';
             ctx.fillRect(px, py, pw, ph);
-            // ベベル上光
             ctx.fillStyle = '#e4ecef';
             ctx.fillRect(px, py, pw - 2, ph - 2);
-            // 中央メタル面
             ctx.fillStyle = '#b9c6cd';
             ctx.fillRect(px + 2, py + 2, pw - 4, ph - 4);
-            // 中央ハイライト
             ctx.fillStyle = '#f5f9fa';
             ctx.fillRect(px + 3, py + 3, Math.max(2, pw * 0.35), Math.max(2, ph * 0.25));
           }
         }
       }
 
-      // 壊れるブロック（タンクフォース風のカラフルなコンテナ／建物ブロック）
       const THEMES = {
         orange: { base: '#c95e1a', top: '#e87a28', hi: '#ffaa52', dark: '#6d2d07', line: '#8e3d0c' },
         red:    { base: '#b82828', top: '#d93b3b', hi: '#ff7070', dark: '#631010', line: '#851818' },
@@ -474,7 +459,6 @@
         const { x, y, w, h, hp, maxHp, theme, hitFlash } = ob;
         const pal = THEMES[theme] || THEMES.orange;
 
-        // 影
         ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
         ctx.fillRect(x + 4, y + 5, w, h);
 
@@ -484,36 +468,29 @@
           return;
         }
 
-        // 外枠（暗い輪郭）
         ctx.fillStyle = pal.dark;
         ctx.fillRect(x, y, w, h);
 
-        // 屋根・側面ベース
         ctx.fillStyle = pal.base;
         ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
 
-        // 立体的な上面（タンクフォースの屋根・コンテナ風）
         ctx.fillStyle = pal.top;
         ctx.fillRect(x + 3, y + 3, w - 8, h - 8);
 
-        // 上辺・左辺のハイライト
         ctx.fillStyle = pal.hi;
         ctx.fillRect(x + 3, y + 3, w - 8, 3);
         ctx.fillRect(x + 3, y + 3, 3, h - 8);
 
-        // コンテナの溝・リブ模様
         ctx.fillStyle = pal.line;
         const step = Math.max(8, Math.floor(w / 4));
         for (let rx = x + step; rx < x + w - 5; rx += step) {
           ctx.fillRect(rx, y + 5, 2, h - 10);
         }
-        // 中央の横帯（屋根棟）
         ctx.fillStyle = pal.hi;
         ctx.globalAlpha = 0.45;
         ctx.fillRect(x + 5, y + h * 0.45, w - 10, 3);
         ctx.globalAlpha = 1.0;
 
-        // ダメージ表現（黒焦げ・欠け・ヒビ）
         if (hp < maxHp) {
           ctx.fillStyle = '#14100d';
           ctx.fillRect(x + w * 0.18, y + h * 0.22, w * 0.22, h * 0.16);
@@ -567,7 +544,6 @@
     let bulletSpeed = 5.0;
     let currentMap = 'bomber';
 
-    // グリッド＆フィールド幾何情報（リサイズ時に自動計算）
     let GRID_COLS = 17;
     let GRID_ROWS = 11;
     let tileSize = 48;
@@ -592,7 +568,7 @@
     const scorchMarks = [];
     const killLogs = [];
     let obstacles = [];
-    let openCells = []; // スポーン用の空きマスリスト
+    let openCells = [];
 
     let autoCpuAdded = false;
     let gameState = 'waiting';
@@ -612,7 +588,6 @@
       const availW = Math.max(340, canvas.width - pad * 2);
       const availH = Math.max(220, canvas.height - pad * 2);
 
-      // 17x11マスが画面内にぴったり収まるタイルサイズを計算
       tileSize = Math.floor(Math.min(availW / GRID_COLS, availH / GRID_ROWS));
       tileSize = Math.max(28, tileSize);
       fieldW = tileSize * GRID_COLS;
@@ -620,7 +595,6 @@
       fieldX = Math.floor((canvas.width - fieldW) / 2);
       fieldY = Math.floor((canvas.height - fieldH) / 2);
 
-      // 通路1マスをスムーズに曲がれるサイズ
       tankRadius = Math.max(11, Math.floor(tileSize * 0.35));
 
       buildObstacles();
@@ -632,7 +606,6 @@
     }
     window.addEventListener('resize', resizeCanvas);
 
-    // ボンバーマン型＆タンクフォース型グリッドマップ生成
     function buildObstacles() {
       obstacles = [];
       openCells = [];
@@ -654,18 +627,15 @@
         });
       };
 
-      // 0:空き, 1:鉄ブロック(壊れない), 2:壊れるブロック
       const grid = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(0));
       const themeGrid = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill('orange'));
 
       if (currentMap === 'bomber') {
-        // ボンバーマン風：奇数座標(1,3,5...)に鉄柱＋通路にカラフルな破壊ブロック
         for (let r = 0; r < GRID_ROWS; r++) {
           for (let c = 0; c < GRID_COLS; c++) {
             if (r % 2 === 1 && c % 2 === 1) {
               grid[r][c] = 1;
             } else {
-              // 四隅や中央の十字通路はスポーン・移動用に少し空ける
               const isCornerSafe =
                 (r <= 1 && c <= 1) || (r <= 1 && c >= GRID_COLS - 2) ||
                 (r >= GRID_ROWS - 2 && c <= 1) || (r >= GRID_ROWS - 2 && c >= GRID_COLS - 2) ||
@@ -681,29 +651,24 @@
           }
         }
       } else if (currentMap === 'tankforce') {
-        // 添付画像（タンクフォース）風のブロック団地レイアウト
         for (let r = 0; r < GRID_ROWS; r++) {
           for (let c = 0; c < GRID_COLS; c++) {
-            // 中央の要塞（鉄の盾＋黄色ブロック）
             if (r === 4 && c >= 6 && c <= 10) grid[r][c] = 1;
             else if ((r === 5 || r === 6) && c >= 7 && c <= 9) {
               grid[r][c] = 2; themeGrid[r][c] = 'yellow';
             }
-            // 上部の赤・青エリア
             else if ((r === 1 || r === 2) && (c === 4 || c === 6)) {
               grid[r][c] = 2; themeGrid[r][c] = 'red';
             }
             else if ((r === 1 || r === 2) && (c === 10 || c === 12)) {
               grid[r][c] = 2; themeGrid[r][c] = 'blue';
             }
-            // 左右の縦長オレンジ棟
             else if ((r === 1 || r === 2 || r === 8 || r === 9) && (c === 1 || c === 15)) {
               grid[r][c] = 2; themeGrid[r][c] = 'orange';
             }
             else if ((r >= 4 && r <= 7) && (c === 4 || c === 12)) {
               grid[r][c] = 2; themeGrid[r][c] = 'orange';
             }
-            // 外周の鉄ブロック拠点
             else if (r === 5 && (c === 0 || c === 1 || c === 15 || c === 16)) {
               grid[r][c] = 1;
             }
@@ -727,7 +692,6 @@
           }
         }
       } else {
-        // オープン乱戦
         for (let r = 0; r < GRID_ROWS; r++) {
           for (let c = 0; c < GRID_COLS; c++) {
             if ((r === 3 || r === 7) && (c === 4 || c === 12)) grid[r][c] = 1;
@@ -774,7 +738,6 @@
       return i;
     }
 
-    // 空きマスから他のタンクと最も離れた安全なスポーン地点を選ぶ
     function findSafeSpawn(ignoreId = null) {
       if (openCells.length === 0) return { x: fieldX + fieldW / 2, y: fieldY + fieldH / 2 };
 
@@ -813,7 +776,6 @@
         bodyAngle: initAngle,
         turretAngle: initAngle,
         treadPhase: 0,
-        targetId: null,
         inputX: 0,
         inputY: 0,
         chargeRatio: 0,
@@ -825,8 +787,8 @@
         dashUntil: 0,
         lastDashTime: 0,
         invulnUntil: 0,
-        cpuChangeDirAt: 0,
-        cpuStrafeDir: Math.random() < 0.5 ? 1 : -1,
+        cpuPathNext: null,
+        cpuPathUpdatedAt: 0,
         cpuChargeStart: 0
       };
     }
@@ -911,6 +873,8 @@
         p.alive = true;
         p.chargeRatio = 0;
         p.cpuChargeStart = 0;
+        p.cpuPathNext = null;
+        p.cpuPathUpdatedAt = 0;
         p.dashUntil = 0;
         p.lastDashTime = 0;
         p.invulnUntil = now + 1200;
@@ -973,7 +937,9 @@
           pl.inputY = Math.max(-1, Math.min(1, data.vy || 0));
           pl.chargeRatio = Math.max(0, Math.min(1, data.chargeRatio || 0));
           if (Math.hypot(pl.inputX, pl.inputY) > 0.12) {
-            pl.bodyAngle = Math.atan2(pl.inputY, pl.inputX);
+            const ang = Math.atan2(pl.inputY, pl.inputX);
+            pl.bodyAngle = ang;
+            pl.turretAngle = ang; // 進行方向に砲塔を合わせる
           }
         } else if (data.type === 'fire') {
           tryFire(pl);
@@ -1022,28 +988,6 @@
         const hearts = p.alive ? '♥'.repeat(p.life) : 'OUT';
         div.innerHTML = `<span>${nameTag}<span class="kill-tag">${p.kills}K</span></span><span>${hearts}</span>`;
         list.appendChild(div);
-      });
-    }
-
-    function updateAutoAim(alivePlayers) {
-      alivePlayers.forEach(p => {
-        let nearest = null;
-        let minDist = Infinity;
-        for (const other of alivePlayers) {
-          if (other.id === p.id) continue;
-          const dist = Math.hypot(other.x - p.x, other.y - p.y);
-          if (dist < minDist) {
-            minDist = dist;
-            nearest = other;
-          }
-        }
-        if (nearest) {
-          p.targetId = nearest.id;
-          p.turretAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
-        } else {
-          p.targetId = null;
-          p.turretAngle = p.bodyAngle;
-        }
       });
     }
 
@@ -1131,7 +1075,7 @@
       if (myBullets >= MAX_ACTIVE_BULLETS_PER_PLAYER) return;
 
       p.lastFireTime = now;
-      const shootAngle = p.turretAngle;
+      const shootAngle = p.bodyAngle;
       const muzzleDist = tankRadius + 7;
       const bx = p.x + Math.cos(shootAngle) * muzzleDist;
       const by = p.y + Math.sin(shootAngle) * muzzleDist;
@@ -1169,7 +1113,7 @@
 
       Sound.laser();
 
-      const angle = p.turretAngle;
+      const angle = p.bodyAngle;
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
       const startX = p.x + dx * (tankRadius + 7);
@@ -1348,7 +1292,92 @@
       return { x: nx, y: ny };
     }
 
+    // ==========================================
+    // CPU用 視線判定 ＆ グリッド経路探索（BFS）
+    // ==========================================
+    function hasLineOfSight(x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const dist = Math.hypot(dx, dy);
+      const steps = Math.ceil(dist / 10);
+      for (let i = 1; i < steps; i++) {
+        const px = x1 + (dx * i) / steps;
+        const py = y1 + (dy * i) / steps;
+        for (const ob of obstacles) {
+          if (px >= ob.x && px <= ob.x + ob.w && py >= ob.y && py <= ob.y + ob.h) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function buildNavGrid() {
+      // 0: 通行可, 1: 壊れない壁, 2: 壊れるブロック
+      const nav = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(0));
+      for (const ob of obstacles) {
+        if (ob.row >= 0 && ob.row < GRID_ROWS && ob.col >= 0 && ob.col < GRID_COLS) {
+          nav[ob.row][ob.col] = ob.destructible ? 2 : 1;
+        }
+      }
+      return nav;
+    }
+
+    function findNextGridCell(nav, sc, sr, gc, gr, allowWeak) {
+      if (sc === gc && sr === gr) return null;
+      const visited = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(false));
+      const parent = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(null));
+      const queue = [[sc, sr]];
+      visited[sr][sc] = true;
+
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      let found = false;
+
+      while (queue.length > 0) {
+        const [c, r] = queue.shift();
+        if (c === gc && r === gr) {
+          found = true;
+          break;
+        }
+        for (const [dc, dr] of dirs) {
+          const nc = c + dc;
+          const nr = r + dr;
+          if (nc < 0 || nc >= GRID_COLS || nr < 0 || nr >= GRID_ROWS) continue;
+          if (visited[nr][nc]) continue;
+          const cell = nav[nr][nc];
+          if (cell === 1) continue;
+          if (cell === 2 && !allowWeak) continue;
+          visited[nr][nc] = true;
+          parent[nr][nc] = [c, r];
+          queue.push([nc, nr]);
+        }
+      }
+
+      if (!found) return null;
+
+      // ゴールからスタートの直前マスまで遡る
+      let curC = gc;
+      let curR = gr;
+      while (parent[curR][curC]) {
+        const [pc, pr] = parent[curR][curC];
+        if (pc === sc && pr === sr) {
+          return {
+            col: curC,
+            row: curR,
+            isWeak: nav[curR][curC] === 2,
+            x: fieldX + (curC + 0.5) * tileSize,
+            y: fieldY + (curR + 0.5) * tileSize
+          };
+        }
+        curC = pc;
+        curR = pr;
+      }
+      return null;
+    }
+
     function updateCpuAI(alivePlayers, now) {
+      const nav = buildNavGrid();
+
       alivePlayers.forEach(p => {
         if (!p.isCpu) return;
 
@@ -1367,85 +1396,116 @@
           return;
         }
 
-        if (now > p.cpuChangeDirAt) {
-          p.cpuStrafeDir = Math.random() < 0.5 ? 1 : -1;
-          p.cpuChangeDirAt = now + 900 + Math.random() * 1400;
-        }
+        const canSee = hasLineOfSight(p.x, p.y, target.x, target.y);
+        const angleToTarget = Math.atan2(target.y - p.y, target.x - p.x);
 
-        const toTargetAngle = Math.atan2(target.y - p.y, target.x - p.x);
-        let moveX = 0;
-        let moveY = 0;
+        // 1. 視線が通っている場合は直接相手に向かってアプローチ＆砲撃
+        if (canSee) {
+          p.cpuPathNext = null;
+          let moveX = Math.cos(angleToTarget);
+          let moveY = Math.sin(angleToTarget);
 
-        if (minDist > tileSize * 4.5) {
-          moveX += Math.cos(toTargetAngle) * 0.85;
-          moveY += Math.sin(toTargetAngle) * 0.85;
-        } else if (minDist < tileSize * 2.2) {
-          moveX -= Math.cos(toTargetAngle) * 0.85;
-          moveY -= Math.sin(toTargetAngle) * 0.85;
-        }
-        moveX += Math.cos(toTargetAngle + Math.PI / 2 * p.cpuStrafeDir) * 0.7;
-        moveY += Math.sin(toTargetAngle + Math.PI / 2 * p.cpuStrafeDir) * 0.7;
-
-        for (const b of bullets) {
-          if (b.ownerId === p.id) continue;
-          const dx = p.x - b.x;
-          const dy = p.y - b.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < tileSize * 2.6) {
-            const dot = dx * b.vx + dy * b.vy;
-            if (dot > 0) {
-              const cross = b.vx * dy - b.vy * dx;
-              const evadeAng = Math.atan2(b.vy, b.vx) + (cross >= 0 ? Math.PI / 2 : -Math.PI / 2);
-              moveX += Math.cos(evadeAng) * 1.8;
-              moveY += Math.sin(evadeAng) * 1.8;
-              if (dist < tileSize * 1.4 && now - p.lastDashTime >= DASH_COOLDOWN_MS) {
-                p.lastDashTime = now;
-                p.dashUntil = now + DASH_DURATION_MS;
-                spawnDashParticles(p);
-                Sound.dash();
+          // 迫ってくる敵弾があれば横回避＆ダッシュ
+          for (const b of bullets) {
+            if (b.ownerId === p.id) continue;
+            const dx = p.x - b.x;
+            const dy = p.y - b.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < tileSize * 2.2) {
+              const dot = dx * b.vx + dy * b.vy;
+              if (dot > 0) {
+                const cross = b.vx * dy - b.vy * dx;
+                const evadeAng = Math.atan2(b.vy, b.vx) + (cross >= 0 ? Math.PI / 2 : -Math.PI / 2);
+                moveX += Math.cos(evadeAng) * 1.6;
+                moveY += Math.sin(evadeAng) * 1.6;
+                if (dist < tileSize * 1.3 && now - p.lastDashTime >= DASH_COOLDOWN_MS) {
+                  p.lastDashTime = now;
+                  p.dashUntil = now + DASH_DURATION_MS;
+                  spawnDashParticles(p);
+                  Sound.dash();
+                }
               }
             }
           }
-        }
 
-        const margin = tileSize * 0.9;
-        if (p.x < fieldX + margin) moveX += 1.2;
-        if (p.x > fieldX + fieldW - margin) moveX -= 1.2;
-        if (p.y < fieldY + margin) moveY += 1.2;
-        if (p.y > fieldY + fieldH - margin) moveY -= 1.2;
-
-        for (const ob of obstacles) {
-          const cx = Math.max(ob.x, Math.min(p.x, ob.x + ob.w));
-          const cy = Math.max(ob.y, Math.min(p.y, ob.y + ob.h));
-          const d = Math.hypot(p.x - cx, p.y - cy);
-          if (d < tankRadius * 2.2 && d > 0.1) {
-            moveX += ((p.x - cx) / d) * 1.5;
-            moveY += ((p.y - cy) / d) * 1.5;
+          if (minDist < tileSize * 1.6) {
+            // 至近距離なら停止して相手に向き直って連射
+            p.inputX = 0;
+            p.inputY = 0;
+            p.bodyAngle = angleToTarget;
+            p.turretAngle = angleToTarget;
+          } else {
+            const mag = Math.hypot(moveX, moveY);
+            p.inputX = moveX / mag;
+            p.inputY = moveY / mag;
+            p.bodyAngle = Math.atan2(p.inputY, p.inputX);
+            p.turretAngle = p.bodyAngle;
           }
-        }
 
-        const mag = Math.hypot(moveX, moveY);
-        if (mag > 0.01) {
-          p.inputX = moveX / mag;
-          p.inputY = moveY / mag;
-          p.bodyAngle = Math.atan2(p.inputY, p.inputX);
-        } else {
-          p.inputX = 0; p.inputY = 0;
-        }
+          // 進行方向が敵の方を向いているときに発射
+          let aimDiff = angleToTarget - p.bodyAngle;
+          while (aimDiff > Math.PI) aimDiff -= Math.PI * 2;
+          while (aimDiff < -Math.PI) aimDiff += Math.PI * 2;
 
-        if (p.cpuChargeStart > 0) {
-          p.chargeRatio = Math.min(1, (now - p.cpuChargeStart) / 1000);
-          if (p.chargeRatio >= 1) {
-            p.cpuChargeStart = 0;
-            p.chargeRatio = 0;
-            tryFireLaser(p);
+          if (p.cpuChargeStart > 0) {
+            p.chargeRatio = Math.min(1, (now - p.cpuChargeStart) / 1000);
+            if (p.chargeRatio >= 1 && Math.abs(aimDiff) < 0.35) {
+              p.cpuChargeStart = 0;
+              p.chargeRatio = 0;
+              tryFireLaser(p);
+            }
+          } else if (Math.abs(aimDiff) < 0.38) {
+            if (Math.random() < 0.01 && now - p.lastLaserTime > 4000) {
+              p.cpuChargeStart = now;
+            } else if (Math.random() < 0.09) {
+              tryFire(p);
+            }
           }
-        } else {
-          if (Math.random() < 0.008 && now - p.lastLaserTime > 3500) {
-            p.cpuChargeStart = now;
-          } else if (Math.random() < 0.04) {
+          return;
+        }
+
+        // 2. 壁の裏にいる場合はBFSで確実に回り込むルートを計算
+        p.cpuChargeStart = 0;
+        p.chargeRatio = 0;
+
+        const sc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor((p.x - fieldX) / tileSize)));
+        const sr = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((p.y - fieldY) / tileSize)));
+        const gc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor((target.x - fieldX) / tileSize)));
+        const gr = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((target.y - fieldY) / tileSize)));
+
+        const needRecalc = !p.cpuPathNext ||
+          now - p.cpuPathUpdatedAt > 260 ||
+          Math.hypot(p.cpuPathNext.x - p.x, p.cpuPathNext.y - p.y) < tileSize * 0.25;
+
+        if (needRecalc) {
+          // まずは空き通路のみで探索、塞がっていれば壊れるブロック経由で探索
+          let next = findNextGridCell(nav, sc, sr, gc, gr, false);
+          if (!next) {
+            next = findNextGridCell(nav, sc, sr, gc, gr, true);
+          }
+          p.cpuPathNext = next;
+          p.cpuPathUpdatedAt = now;
+        }
+
+        if (p.cpuPathNext) {
+          const dx = p.cpuPathNext.x - p.x;
+          const dy = p.cpuPathNext.y - p.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 1) {
+            p.inputX = dx / d;
+            p.inputY = dy / d;
+            p.bodyAngle = Math.atan2(dy, dx);
+            p.turretAngle = p.bodyAngle;
+          }
+          // 次のマスが壊れるブロックなら撃って破壊する
+          if (p.cpuPathNext.isWeak && Math.random() < 0.12) {
             tryFire(p);
           }
+        } else {
+          p.inputX = Math.cos(angleToTarget);
+          p.inputY = Math.sin(angleToTarget);
+          p.bodyAngle = angleToTarget;
+          p.turretAngle = angleToTarget;
         }
       });
     }
@@ -1480,8 +1540,8 @@
         const moved = resolveTankWalls(p.x + vx * speed, p.y + vy * speed, tankRadius);
         p.x = moved.x;
         p.y = moved.y;
+        p.turretAngle = p.bodyAngle;
 
-        // キャタピラのアニメーション進行
         const movedDist = Math.hypot(p.x - prevX, p.y - prevY);
         if (movedDist > 0.1) p.treadPhase = (p.treadPhase + movedDist * 0.45) % 6;
       });
@@ -1505,8 +1565,6 @@
           }
         }
       }
-
-      updateAutoAim(alivePlayers);
 
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
@@ -1600,7 +1658,6 @@
         }
       }
 
-      // 弾同士の相殺判定
       const clashed = new Set();
       for (let i = 0; i < bullets.length; i++) {
         if (clashed.has(i)) continue;
@@ -1675,17 +1732,14 @@
     }
 
     function drawField() {
-      // 外側背景（暗い鉄フレーム）
       ctx.fillStyle = '#141c17';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // フィールド内部：石畳テクスチャ
       ctx.save();
       ctx.translate(fieldX, fieldY);
       ctx.fillStyle = groundPattern || '#2f3d34';
       ctx.fillRect(0, 0, fieldW, fieldH);
 
-      // ボンバーマン風の薄いマス目ガイド
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -1700,7 +1754,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // 破壊跡（焦げ跡）
       scorchMarks.forEach(s => {
         ctx.save();
         ctx.beginPath();
@@ -1714,7 +1767,6 @@
         ctx.restore();
       });
 
-      // 外枠の重厚な金属ボーダー
       ctx.strokeStyle = '#6c7c85';
       ctx.lineWidth = 6;
       ctx.strokeRect(fieldX - 3, fieldY - 3, fieldW + 6, fieldH + 6);
@@ -1733,45 +1785,16 @@
       });
     }
 
-    function drawAimReticles(alivePlayers) {
-      alivePlayers.forEach(p => {
-        if (!p.targetId) return;
-        const target = players[p.targetId];
-        if (!target || !target.alive) return;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(target.x, target.y);
-        ctx.strokeStyle = p.color;
-        ctx.globalAlpha = p.chargeRatio >= 1 ? 0.55 : 0.16;
-        ctx.lineWidth = p.chargeRatio >= 1 ? 2.5 : 1.5;
-        ctx.setLineDash([5, 5]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.beginPath();
-        ctx.arc(target.x, target.y, tankRadius + 7, 0, Math.PI * 2);
-        ctx.strokeStyle = p.color;
-        ctx.globalAlpha = p.chargeRatio >= 1 ? 0.8 : 0.35;
-        ctx.lineWidth = p.chargeRatio >= 1 ? 2.5 : 1.5;
-        ctx.stroke();
-        ctx.restore();
-      });
-    }
-
-    // タンクフォース風の重厚なドット・アーケード戦車描画
     function drawTank(p, now) {
       const isInvuln = now < p.invulnUntil;
       if (isInvuln && Math.floor(now / 70) % 2 === 0) return;
 
       const isDashing = now < p.dashUntil;
-      const sc = tankRadius / 17; // マス目サイズに応じたスケール
+      const sc = tankRadius / 17;
 
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      // チャージゲージリング
       if (p.chargeRatio > 0.08) {
         ctx.beginPath();
         ctx.arc(0, 0, tankRadius + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.chargeRatio);
@@ -1783,13 +1806,12 @@
         ctx.shadowBlur = 0;
       }
 
-      // 地面の影
       ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
       ctx.beginPath();
       ctx.ellipse(3 * sc, 4 * sc, 17 * sc, 15 * sc, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 1. 車体（移動方向 bodyAngle に回転）
+      // 車体＆砲塔（進行方向 bodyAngle に一体回転）
       ctx.save();
       ctx.rotate(p.bodyAngle);
       ctx.scale(sc, sc);
@@ -1799,7 +1821,6 @@
         ctx.shadowColor = '#ffffff';
       }
 
-      // 左右キャタピラ（黒＋動く履帯の溝）
       for (const side of [-14, 7]) {
         ctx.fillStyle = '#15191c';
         ctx.fillRect(-15, side, 30, 7);
@@ -1814,43 +1835,30 @@
         }
       }
 
-      // 装甲ボディ（チームカラー＋立体ハイライト）
       ctx.fillStyle = '#111';
       ctx.fillRect(-12, -10, 24, 20);
       ctx.fillStyle = p.color;
       ctx.fillRect(-11, -9, 22, 18);
 
-      // ボディ上部の光沢＆暗影（アーケード調の金属感）
       ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
       ctx.fillRect(-10, -8, 20, 4);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
       ctx.fillRect(-10, 5, 20, 4);
 
-      // 前方ヘッドライト
       ctx.fillStyle = '#fff9c4';
       ctx.fillRect(9, -7, 2.5, 3);
       ctx.fillRect(9, 4, 2.5, 3);
 
-      ctx.shadowBlur = 0;
-      ctx.restore();
-
-      // 2. 砲塔＆砲身（オート照準 turretAngle に回転）
-      ctx.save();
-      ctx.rotate(p.turretAngle);
-      ctx.scale(sc, sc);
-
-      // 砲身の影＋本体
+      // 砲身
       ctx.fillStyle = '#111';
       ctx.fillRect(4, -4, 19, 8);
       ctx.fillStyle = '#cfd8dc';
       ctx.fillRect(5, -3, 17, 6);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(5, -2.5, 16, 2);
-      // 砲口マズルブレーキ
       ctx.fillStyle = '#263238';
       ctx.fillRect(19, -3.5, 4, 7);
 
-      // チャージ中の砲口エネルギー球
       if (p.chargeRatio > 0.1) {
         const orbR = 3 + p.chargeRatio * 7;
         ctx.beginPath();
@@ -1862,7 +1870,6 @@
         ctx.shadowBlur = 0;
       }
 
-      // 砲塔ドーム
       ctx.beginPath();
       ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
       ctx.fillStyle = '#111';
@@ -1873,15 +1880,14 @@
       ctx.fillStyle = p.color;
       ctx.fill();
 
-      // ハッチハイライト
       ctx.beginPath();
       ctx.arc(-2, -2, 3.2, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
       ctx.fill();
 
+      ctx.shadowBlur = 0;
       ctx.restore();
 
-      // プレイヤー番号（黒縁取り付きで見やすく）
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1892,7 +1898,6 @@
       ctx.fillStyle = '#fff';
       ctx.fillText(label, 0, -tankRadius - 10);
 
-      // ライフドット
       const dotGap = 6;
       const startX = -((p.life - 1) * dotGap) / 2;
       for (let h = 0; h < p.life; h++) {
@@ -1926,7 +1931,6 @@
           ctx.globalAlpha = 1.0;
         }
 
-        // 砲弾の外輪＆白熱コア
         ctx.beginPath();
         ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
         ctx.fillStyle = b.color;
@@ -1970,13 +1974,11 @@
       });
     }
 
-    // アーケード風の火球爆発エフェクト
     function drawEffects() {
       explosions.forEach(ex => {
         const alpha = ex.life / ex.maxLife;
         ctx.save();
 
-        // 外側の赤橙リング
         ctx.beginPath();
         ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2);
         ctx.fillStyle = ex.big ? '#ff4d24' : '#ff8c24';
@@ -1988,7 +1990,6 @@
         ctx.lineWidth = ex.big ? 4 : 2.5;
         ctx.stroke();
 
-        // 中央の白熱火球
         ctx.beginPath();
         ctx.arc(ex.x, ex.y, ex.r * 0.52, 0, Math.PI * 2);
         ctx.fillStyle = '#fffbe6';
@@ -2023,7 +2024,6 @@
 
       drawField();
       drawObstacles();
-      drawAimReticles(alivePlayers);
       drawLasers();
       drawBullets();
       alivePlayers.forEach(p => drawTank(p, now));
