@@ -143,7 +143,7 @@
 
     <div class="controls">
       <div class="control-label">跳弾回数</div>
-      <input type="number" id="bounce-input" value="2" min="0" max="6" step="1" oninput="updateSettings()" onchange="updateSettings()">
+      <input type="number" id="bounce-input" value="1" min="0" max="6" step="1" oninput="updateSettings()" onchange="updateSettings()">
     </div>
 
     <div id="player-list"></div>
@@ -340,6 +340,10 @@
         shoot() {
           playTone('triangle', 520, 140, 0.09, 0.22);
           playNoise(0.06, 1600, 'bandpass', 0.12, 400);
+        },
+        // 弾切れ時の軽い空撃ち音
+        empty() {
+          playTone('square', 320, 190, 0.035, 0.10);
         },
         laser() {
           playTone('sawtooth', 880, 95, 0.42, 0.32);
@@ -563,67 +567,70 @@
       return `hsl(${hue}, 90%, 58%)`;
     }
 
-    // CPUの強さプリセット
     const CPU_PRESETS = {
       easy: {
         speedMult: 0.72,
-        fireCooldown: 1150,
-        fireChance: 0.035,
-        blockFireChance: 0.06,
-        evadeWeight: 0.4,
+        fireCooldown: 900,
+        fireChance: 0.045,
+        blockFireChance: 0.08,
+        evadeWeight: 0.45,
         dashChance: 0,
         useLaser: false,
         laserChance: 0,
         laserInterval: 99999,
-        aimJitter: 0.24,
-        seekItemTiles: 2.0
+        aimJitter: 0.22,
+        seekItemTiles: 2.2
       },
       normal: {
         speedMult: 0.88,
-        fireCooldown: 720,
-        fireChance: 0.06,
-        blockFireChance: 0.09,
+        fireCooldown: 550,
+        fireChance: 0.08,
+        blockFireChance: 0.12,
         evadeWeight: 1.0,
         dashChance: 0.35,
         useLaser: true,
         laserChance: 0.004,
         laserInterval: 6500,
-        aimJitter: 0.10,
-        seekItemTiles: 3.2
+        aimJitter: 0.09,
+        seekItemTiles: 3.4
       },
       hard: {
         speedMult: 1.05,
-        fireCooldown: 340,
-        fireChance: 0.11,
-        blockFireChance: 0.14,
+        fireCooldown: 240,
+        fireChance: 0.14,
+        blockFireChance: 0.18,
         evadeWeight: 1.7,
         dashChance: 1.0,
         useLaser: true,
         laserChance: 0.012,
         laserInterval: 3600,
         aimJitter: 0.0,
-        seekItemTiles: 4.5
+        seekItemTiles: 4.8
       }
     };
 
+    // アイテム定義：「+弾」で同時発射可能数を1→最大4発まで増やせる
     const ITEM_SPECS = [
-      { type: 'triple', label: '3W',  name: '3-WAY!',   color: '#ff9f1a', bg: '#4d2805', weight: 20 },
+      { type: 'ammo',   label: '+弾', name: '弾数 +1!',  color: '#ffd32a', bg: '#4a3b04', weight: 28 },
       { type: 'speed',  label: 'SPD', name: 'SPEED UP!', color: '#2ecc71', bg: '#0b3d1e', weight: 22 },
-      { type: 'rapid',  label: 'RPD', name: 'RAPID UP!', color: '#ffd32a', bg: '#4a3b04', weight: 22 },
-      { type: 'big',    label: 'BIG', name: 'BIG SHOT!', color: '#ff4757', bg: '#4d0a12', weight: 16 },
+      { type: 'triple', label: '3W',  name: '3-WAY!',    color: '#ff9f1a', bg: '#4d2805', weight: 16 },
+      { type: 'big',    label: 'BIG', name: 'BIG SHOT!', color: '#ff4757', bg: '#4d0a12', weight: 14 },
       { type: 'shield', label: 'SHD', name: 'SHIELD!',   color: '#00d8d6', bg: '#043b3b', weight: 12 },
       { type: 'life',   label: '+1',  name: 'LIFE +1!',  color: '#ff6b81', bg: '#4d0f1c', weight: 8 }
     ];
-    const ITEM_DROP_CHANCE = 0.45;
+    const ITEM_DROP_CHANCE = 0.48;
     const ITEM_BUFF_MS = 12000;
     const AUTO_ITEM_INTERVAL_MS = 12000;
 
-    // バランス調整用定数
-    const HIT_INVULN_MS = 1800;     // 被弾後の無敵時間（1.8秒）
-    const SHIELD_INVULN_MS = 1000;  // バリア破壊後の無敵時間（1.0秒）
+    // 同時弾数・無敵時間・弾寿命の設定
+    const BASE_MAX_BULLETS = 1;     // 基本は画面上に1発のみ
+    const MAX_AMMO_UPGRADE = 3;     // アイテムで+3（最大4発）まで増加
+    const BULLET_LIFETIME_MS = 4500;
+    const HIT_INVULN_MS = 1800;
+    const SHIELD_INVULN_MS = 1000;
 
     let initialLife = 5;
-    let maxBounces = 2;
+    let maxBounces = 1;
     let tankSpeed = 2.0;
     let bulletSpeed = 4.5;
     let currentMap = 'bomber';
@@ -641,9 +648,8 @@
     const DASH_MULT = 2.0;
     const DASH_DURATION_MS = 240;
     const DASH_COOLDOWN_MS = 1600;
-    const FIRE_COOLDOWN_MS = 300;
-    const LASER_COOLDOWN_MS = 1200;
-    const MAX_ACTIVE_BULLETS_PER_PLAYER = 5;
+    const FIRE_COOLDOWN_MS = 180;   // 複数発持った時の最低連射間隔
+    const LASER_COOLDOWN_MS = 2200;
 
     const players = {};
     const bullets = [];
@@ -666,6 +672,19 @@
     let lastHudRefresh = 0;
     let shakeTimer = 0;
     let shakeIntensity = 7;
+
+    function getMaxBullets(p) {
+      return BASE_MAX_BULLETS + p.ammoLevel;
+    }
+
+    function getActiveBulletCount(p) {
+      // 3-WAYで同時発射したセットは1枠としてカウント（shotId単位）
+      const shotIds = new Set();
+      for (const b of bullets) {
+        if (b.ownerId === p.id) shotIds.add(b.shotId);
+      }
+      return shotIds.size;
+    }
 
     function resizeCanvas() {
       const wrap = document.getElementById('main-wrap');
@@ -904,7 +923,14 @@
       const now = Date.now();
       let msg = item.name;
 
-      if (item.type === 'triple') {
+      if (item.type === 'ammo') {
+        if (p.ammoLevel < MAX_AMMO_UPGRADE) {
+          p.ammoLevel++;
+          msg = `同時弾数 ${getMaxBullets(p)}!`;
+        } else {
+          msg = '弾数 MAX!';
+        }
+      } else if (item.type === 'triple') {
         p.tripleUntil = now + ITEM_BUFF_MS;
       } else if (item.type === 'big') {
         p.bigBulletUntil = now + ITEM_BUFF_MS;
@@ -914,13 +940,6 @@
           msg = `SPEED Lv${p.speedLevel}!`;
         } else {
           msg = 'SPEED MAX!';
-        }
-      } else if (item.type === 'rapid') {
-        if (p.rapidLevel < 3) {
-          p.rapidLevel++;
-          msg = `RAPID Lv${p.rapidLevel}!`;
-        } else {
-          msg = 'RAPID MAX!';
         }
       } else if (item.type === 'shield') {
         if (!p.hasShield) {
@@ -987,11 +1006,12 @@
         kills: 0,
         alive: true,
         speedLevel: 0,
-        rapidLevel: 0,
+        ammoLevel: 0,
         hasShield: false,
         tripleUntil: 0,
         bigBulletUntil: 0,
         lastFireTime: 0,
+        lastEmptySoundAt: 0,
         lastLaserTime: 0,
         dashUntil: 0,
         lastDashTime: 0,
@@ -1086,7 +1106,7 @@
         p.kills = 0;
         p.alive = true;
         p.speedLevel = 0;
-        p.rapidLevel = 0;
+        p.ammoLevel = 0;
         p.hasShield = false;
         p.tripleUntil = 0;
         p.bigBulletUntil = 0;
@@ -1210,11 +1230,11 @@
 
         let buffs = '';
         if (p.alive) {
-          if (now < p.tripleUntil) buffs += `<span class="buff-tag">3W</span>`;
-          if (now < p.bigBulletUntil) buffs += `<span class="buff-tag">BIG</span>`;
+          buffs += `<span class="buff-tag" style="color:#ffd32a;">弾${getMaxBullets(p)}</span>`;
+          if (now < p.tripleUntil) buffs += `<span class="buff-tag" style="color:#ff9f1a;">3W</span>`;
+          if (now < p.bigBulletUntil) buffs += `<span class="buff-tag" style="color:#ff6b81;">BIG</span>`;
           if (p.hasShield) buffs += `<span class="buff-tag" style="color:#00d8d6;">SHD</span>`;
           if (p.speedLevel > 0) buffs += `<span class="buff-tag" style="color:#7bed9f;">S${p.speedLevel}</span>`;
-          if (p.rapidLevel > 0) buffs += `<span class="buff-tag" style="color:#ffd32a;">R${p.rapidLevel}</span>`;
         }
 
         div.innerHTML = `<span>${nameTag}<span class="kill-tag">${p.kills}K</span>${buffs}</span><span>${hearts}</span>`;
@@ -1245,7 +1265,6 @@
       }
 
       victim.life = Math.max(0, victim.life - 1);
-      // 被弾後の無敵時間を1.8秒に設定
       victim.invulnUntil = now + HIT_INVULN_MS;
 
       if (attacker && attacker.conn && attacker.conn.open) {
@@ -1322,30 +1341,38 @@
       return false;
     }
 
+    let nextShotId = 1;
+
     function tryFire(p) {
       if (gameState !== 'playing' || !p.alive) return;
       const now = Date.now();
-      const baseCd = p.isCpu ? CPU_PRESETS[cpuLevel].fireCooldown : FIRE_COOLDOWN_MS;
-      const cooldown = Math.max(120, baseCd - p.rapidLevel * 55);
+      const cooldown = p.isCpu ? CPU_PRESETS[cpuLevel].fireCooldown : FIRE_COOLDOWN_MS;
       if (now - p.lastFireTime < cooldown) return;
 
-      const isTriple = now < p.tripleUntil;
-      const isBig = now < p.bigBulletUntil;
-      const maxBullets = MAX_ACTIVE_BULLETS_PER_PLAYER + p.rapidLevel * 2 + (isTriple ? 4 : 0);
-      const myBullets = bullets.filter(b => b.ownerId === p.id).length;
-      if (myBullets >= maxBullets) return;
+      // 画面上の自分の弾数が上限（基本1発・アイテムで最大4発）なら撃てない
+      const activeCount = getActiveBulletCount(p);
+      if (activeCount >= getMaxBullets(p)) {
+        if (!p.isCpu && now - p.lastEmptySoundAt > 260) {
+          p.lastEmptySoundAt = now;
+          Sound.empty();
+        }
+        return;
+      }
 
       p.lastFireTime = now;
-      // CPUは難易度に応じたわずかな狙いのブレを付与
+      const isTriple = now < p.tripleUntil;
+      const isBig = now < p.bigBulletUntil;
       const jitter = p.isCpu ? (Math.random() - 0.5) * CPU_PRESETS[cpuLevel].aimJitter : 0;
       const baseAngle = p.bodyAngle + jitter;
       const angles = isTriple ? [baseAngle - 0.22, baseAngle, baseAngle + 0.22] : [baseAngle];
       const muzzleDist = tankRadius + 7;
+      const shotId = nextShotId++;
 
       angles.forEach(ang => {
         const bx = p.x + Math.cos(ang) * muzzleDist;
         const by = p.y + Math.sin(ang) * muzzleDist;
         bullets.push({
+          shotId,
           ownerId: p.id,
           color: p.color,
           x: bx,
@@ -1687,27 +1714,41 @@
 
         const canSee = hasLineOfSight(p.x, p.y, target.x, target.y);
         const angleToTarget = Math.atan2(target.y - p.y, target.x - p.x);
+        const hasAmmo = getActiveBulletCount(p) < getMaxBullets(p);
 
         if (canSee) {
           p.cpuPathNext = null;
-          let moveX = Math.cos(angleToTarget);
-          let moveY = Math.sin(angleToTarget);
+          let moveX = 0;
+          let moveY = 0;
 
+          if (hasAmmo) {
+            // 弾がある時は接近して撃つ
+            moveX = Math.cos(angleToTarget);
+            moveY = Math.sin(angleToTarget);
+          } else {
+            // 弾切れ中（外した直後など）は敵から逃げつつ横へ回り込む
+            const retreatAng = angleToTarget + Math.PI;
+            const sideSign = (p.num % 2 === 0 ? 1 : -1);
+            moveX = Math.cos(retreatAng) * 0.9 + Math.cos(angleToTarget + Math.PI / 2 * sideSign) * 0.8;
+            moveY = Math.sin(retreatAng) * 0.9 + Math.sin(angleToTarget + Math.PI / 2 * sideSign) * 0.8;
+          }
+
+          // 迫ってくる敵弾を回避
           for (const b of bullets) {
             if (b.ownerId === p.id) continue;
             const dx = p.x - b.x;
             const dy = p.y - b.y;
             const dist = Math.hypot(dx, dy);
-            if (dist < tileSize * 2.2) {
+            if (dist < tileSize * 2.3) {
               const dot = dx * b.vx + dy * b.vy;
               if (dot > 0) {
                 const cross = b.vx * dy - b.vy * dx;
                 const evadeAng = Math.atan2(b.vy, b.vx) + (cross >= 0 ? Math.PI / 2 : -Math.PI / 2);
-                moveX += Math.cos(evadeAng) * cfg.evadeWeight;
-                moveY += Math.sin(evadeAng) * cfg.evadeWeight;
+                moveX += Math.cos(evadeAng) * (hasAmmo ? cfg.evadeWeight : cfg.evadeWeight * 1.4);
+                moveY += Math.sin(evadeAng) * (hasAmmo ? cfg.evadeWeight : cfg.evadeWeight * 1.4);
                 if (
                   cfg.dashChance > 0 &&
-                  dist < tileSize * 1.3 &&
+                  dist < tileSize * 1.4 &&
                   now - p.lastDashTime >= DASH_COOLDOWN_MS &&
                   Math.random() < cfg.dashChance
                 ) {
@@ -1720,17 +1761,19 @@
             }
           }
 
-          if (minDist < tileSize * 1.8) {
+          if (hasAmmo && minDist < tileSize * 1.8) {
             p.inputX = 0;
             p.inputY = 0;
             p.bodyAngle = angleToTarget;
             p.turretAngle = angleToTarget;
           } else {
             const mag = Math.hypot(moveX, moveY);
-            p.inputX = moveX / mag;
-            p.inputY = moveY / mag;
-            p.bodyAngle = Math.atan2(p.inputY, p.inputX);
-            p.turretAngle = p.bodyAngle;
+            if (mag > 0.01) {
+              p.inputX = moveX / mag;
+              p.inputY = moveY / mag;
+              p.bodyAngle = Math.atan2(p.inputY, p.inputX);
+              p.turretAngle = p.bodyAngle;
+            }
           }
 
           let aimDiff = angleToTarget - p.bodyAngle;
@@ -1747,7 +1790,7 @@
           } else if (Math.abs(aimDiff) < 0.38) {
             if (cfg.useLaser && Math.random() < cfg.laserChance && now - p.lastLaserTime > cfg.laserInterval) {
               p.cpuChargeStart = now;
-            } else if (Math.random() < cfg.fireChance) {
+            } else if (hasAmmo && Math.random() < cfg.fireChance) {
               tryFire(p);
             }
           }
@@ -1785,7 +1828,7 @@
             p.bodyAngle = Math.atan2(dy, dx);
             p.turretAngle = p.bodyAngle;
           }
-          if (p.cpuPathNext.isWeak && Math.random() < cfg.blockFireChance) {
+          if (hasAmmo && p.cpuPathNext.isWeak && Math.random() < cfg.blockFireChance) {
             tryFire(p);
           }
         } else {
@@ -1963,7 +2006,7 @@
           }
         }
 
-        if (destroy || now - b.bornAt > 9000) {
+        if (destroy || now - b.bornAt > BULLET_LIFETIME_MS) {
           bullets.splice(i, 1);
         }
       }
@@ -2154,7 +2197,6 @@
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      // 無敵中リング（点滅中でも位置がわかるように表示）
       if (isInvuln) {
         ctx.beginPath();
         ctx.arc(0, 0, tankRadius + 7, 0, Math.PI * 2);
@@ -2284,6 +2326,7 @@
       ctx.shadowBlur = 0;
       ctx.restore();
 
+      // プレイヤー番号
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -2294,15 +2337,32 @@
       ctx.fillStyle = '#fff';
       ctx.fillText(label, 0, -tankRadius - 10);
 
+      // 残弾インジケーター（黄色＝撃てる / 暗い枠＝飛行中で弾切れ）
+      const maxAmmo = getMaxBullets(p);
+      const readyAmmo = Math.max(0, maxAmmo - getActiveBulletCount(p));
+      const ammoGap = 6;
+      const ammoStartX = -((maxAmmo - 1) * ammoGap) / 2;
+      for (let a = 0; a < maxAmmo; a++) {
+        ctx.beginPath();
+        ctx.arc(ammoStartX + a * ammoGap, tankRadius + 7, 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#000';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(ammoStartX + a * ammoGap, tankRadius + 7, 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = a < readyAmmo ? '#ffd32a' : '#3a423e';
+        ctx.fill();
+      }
+
+      // ライフドット
       const dotGap = 6;
       const startX = -((p.life - 1) * dotGap) / 2;
       for (let h = 0; h < p.life; h++) {
         ctx.beginPath();
-        ctx.arc(startX + h * dotGap, tankRadius + 10, 2.5, 0, Math.PI * 2);
+        ctx.arc(startX + h * dotGap, tankRadius + 14, 2.3, 0, Math.PI * 2);
         ctx.fillStyle = '#000';
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(startX + h * dotGap, tankRadius + 10, 1.8, 0, Math.PI * 2);
+        ctx.arc(startX + h * dotGap, tankRadius + 14, 1.6, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
       }
