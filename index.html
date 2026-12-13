@@ -56,6 +56,12 @@
       border: none; border-radius: 8px; font-size: 14px; font-weight: bold;
       cursor: pointer; margin: 5px 0; letter-spacing: 0.5px;
     }
+    button.sound-btn {
+      width: 100%; padding: 5px; background: #223446; color: #64d2ff;
+      border: 1px solid #3a556e; border-radius: 6px; font-size: 12px;
+      font-weight: bold; cursor: pointer; margin-bottom: 4px;
+    }
+    button.sound-btn.muted { background: #2a2224; color: #8c7b7e; border-color: #4a3a3d; }
     button:active { opacity: 0.75; }
     .count-val { font-size: 14px; font-weight: bold; min-width: 22px; color: #fff; }
     input[type="number"], select {
@@ -69,11 +75,12 @@
 </head>
 <body>
   <div id="sidebar">
-    <h3 style="margin: 0 0 2px 0; font-size: 14px; color: #64d2ff;">TANK BATTLE（撃ち合い強化版）</h3>
+    <h3 style="margin: 0 0 2px 0; font-size: 14px; color: #64d2ff;">TANK BATTLE（効果音付き）</h3>
     <div id="qrcode"></div>
     <p id="status" style="font-size: 10px; color: #7f97ad; margin: 2px 0;">ID発行中...</p>
 
     <button class="main-btn" onclick="startGame()">バトル開始 / リセット</button>
+    <button id="sound-btn" class="sound-btn" onclick="toggleSound()">🔊 効果音: ON</button>
 
     <div class="controls">
       <div class="control-label">マップ選択</div>
@@ -132,6 +139,173 @@
   </div>
 
   <script>
+    // ==========================================
+    // Web Audio API 効果音シンセサイザー
+    // ==========================================
+    const Sound = (() => {
+      let ctx = null;
+      let masterGain = null;
+      let noiseBuffer = null;
+      let enabled = true;
+
+      function ensureInit() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return false;
+          ctx = new AudioCtx();
+
+          // 音割れ・突発的な大音量防止用コンプレッサー
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -16;
+          comp.knee.value = 18;
+          comp.ratio.value = 6;
+          comp.attack.value = 0.003;
+          comp.release.value = 0.15;
+
+          masterGain = ctx.createGain();
+          masterGain.gain.value = 0.45;
+          masterGain.connect(comp);
+          comp.connect(ctx.destination);
+
+          // 爆発・ダッシュ用のホワイトノイズを事前生成（1秒分）
+          const len = ctx.sampleRate;
+          noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return enabled && ctx.state === 'running';
+      }
+
+      // 画面の初回操作でAudioContextをアンロック
+      window.addEventListener('pointerdown', () => ensureInit(), { once: true });
+
+      function playNoise(duration, filterFreq, filterType, volume, endFreq = null) {
+        if (!ensureInit()) return;
+        const t = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = filterType;
+        filter.frequency.setValueAtTime(filterFreq, t);
+        if (endFreq !== null) {
+          filter.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration);
+        }
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+
+        src.start(t);
+        src.stop(t + duration);
+      }
+
+      function playTone(type, startFreq, endFreq, duration, volume, delay = 0) {
+        if (!ensureInit()) return;
+        const t = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(startFreq, t);
+        if (endFreq !== startFreq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + duration);
+        }
+        gain.gain.setValueAtTime(volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(t);
+        osc.stop(t + duration);
+      }
+
+      return {
+        unlock() { ensureInit(); },
+        toggle() {
+          enabled = !enabled;
+          if (enabled) ensureInit();
+          return enabled;
+        },
+        // 通常弾：軽快なレーザー砲音
+        shoot() {
+          playTone('triangle', 680, 170, 0.11, 0.28);
+          playTone('sine', 1100, 320, 0.06, 0.14);
+        },
+        // チャージ貫通レーザー：極太ビーム音
+        laser() {
+          playTone('sawtooth', 920, 110, 0.38, 0.32);
+          playTone('square', 460, 65, 0.42, 0.22);
+          playNoise(0.32, 2200, 'bandpass', 0.28, 350);
+        },
+        // 跳弾：キンッという金属音
+        bounce() {
+          playTone('sine', 1550, 2100, 0.07, 0.18);
+          playTone('triangle', 2400, 1800, 0.05, 0.10);
+        },
+        // 弾同士の相殺：鋭いスパーク音
+        clash() {
+          playTone('square', 1300, 600, 0.08, 0.18);
+          playNoise(0.09, 3200, 'highpass', 0.20);
+        },
+        // ダッシュ：ブースト噴射音
+        dash() {
+          playNoise(0.18, 900, 'bandpass', 0.24, 2400);
+          playTone('sine', 220, 480, 0.14, 0.14);
+        },
+        // 破壊可能ブロックへの命中音
+        blockHit() {
+          playTone('square', 220, 95, 0.09, 0.22);
+          playNoise(0.07, 1100, 'lowpass', 0.18);
+        },
+        // ブロック破壊音
+        blockBreak() {
+          playNoise(0.28, 1200, 'lowpass', 0.36, 180);
+          playTone('sawtooth', 160, 45, 0.24, 0.26);
+        },
+        // タンク被弾（ライフ減少）
+        hit() {
+          playTone('sawtooth', 260, 75, 0.18, 0.34);
+          playNoise(0.16, 800, 'lowpass', 0.32, 160);
+        },
+        // タンク撃破（重低音爆発）
+        explosion() {
+          playTone('sine', 130, 28, 0.55, 0.55);
+          playTone('sawtooth', 95, 24, 0.45, 0.30);
+          playNoise(0.55, 700, 'lowpass', 0.50, 90);
+        },
+        // バトル開始合図
+        start() {
+          playTone('triangle', 440, 440, 0.10, 0.24, 0.00);
+          playTone('triangle', 660, 660, 0.10, 0.24, 0.10);
+          playTone('triangle', 880, 880, 0.22, 0.28, 0.20);
+        },
+        // 勝利ファンファーレ
+        win() {
+          playTone('triangle', 523.25, 523.25, 0.12, 0.26, 0.00);
+          playTone('triangle', 659.25, 659.25, 0.12, 0.26, 0.12);
+          playTone('triangle', 783.99, 783.99, 0.14, 0.26, 0.24);
+          playTone('triangle', 1046.5, 1046.5, 0.38, 0.32, 0.38);
+        }
+      };
+    })();
+
+    function toggleSound() {
+      const on = Sound.toggle();
+      const btn = document.getElementById('sound-btn');
+      btn.innerText = on ? '🔊 効果音: ON' : '🔇 効果音: OFF';
+      btn.classList.toggle('muted', !on);
+    }
+
+    // ==========================================
+    // ゲーム本体
+    // ==========================================
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
@@ -190,7 +364,6 @@
     }
     window.addEventListener('resize', resizeCanvas);
 
-    // 障害物生成（頑丈な壁＋3発で壊れるブロック）
     function buildObstacles() {
       const w = canvas.width;
       const h = canvas.height;
@@ -392,6 +565,8 @@
     }
 
     function startGame() {
+      Sound.unlock();
+
       const humans = Object.values(players).filter(p => !p.isCpu);
       const cpus = Object.values(players).filter(p => p.isCpu);
       if (humans.length === 1 && cpus.length === 0) {
@@ -405,7 +580,7 @@
         return;
       }
 
-      buildObstacles(); // 壊れたブロックをすべて復活
+      buildObstacles();
       bullets.length = 0;
       lasers.length = 0;
       explosions.length = 0;
@@ -437,6 +612,7 @@
       winnerText = '';
       matchStartTime = now;
       matchElapsedMs = 0;
+      Sound.start();
       updatePlayerList();
     }
 
@@ -492,6 +668,7 @@
             pl.lastDashTime = now;
             pl.dashUntil = now + DASH_DURATION_MS;
             spawnDashParticles(pl);
+            Sound.dash();
           }
         }
       });
@@ -552,7 +729,6 @@
       });
     }
 
-    // タンクへのダメージ共通処理
     function applyDamage(victim, attacker, hitX, hitY, effectColor) {
       const now = Date.now();
       victim.life = Math.max(0, victim.life - 1);
@@ -566,6 +742,7 @@
         victim.alive = false;
         victim.chargeRatio = 0;
         spawnExplosion(victim.x, victim.y, victim.color, true);
+        Sound.explosion();
         if (attacker) {
           attacker.kills++;
           const aName = attacker.isCpu ? `CPU(P${attacker.num})` : `P${attacker.num}`;
@@ -578,6 +755,7 @@
         }
       } else {
         spawnExplosion(hitX, hitY, effectColor, false);
+        Sound.hit();
         if (victim.conn && victim.conn.open) {
           victim.conn.send({ type: 'damage', life: victim.life });
         }
@@ -587,7 +765,6 @@
       checkWinCondition();
     }
 
-    // ブロック破壊エフェクト
     function spawnBlockBreak(ob) {
       const cx = ob.x + ob.w / 2;
       const cy = ob.y + ob.h / 2;
@@ -613,12 +790,13 @@
       ob.hitFlash = 8;
       if (ob.hp <= 0) {
         spawnBlockBreak(ob);
-        return true; // 破壊された
+        Sound.blockBreak();
+        return true;
       }
+      Sound.blockHit();
       return false;
     }
 
-    // 通常弾発射
     function tryFire(p) {
       if (gameState !== 'playing' || !p.alive) return;
       const now = Date.now();
@@ -645,6 +823,8 @@
         bornAt: now
       });
 
+      Sound.shoot();
+
       for (let i = 0; i < 4; i++) {
         const ang = shootAngle + (Math.random() - 0.5) * 0.7;
         const spd = 2 + Math.random() * 2.5;
@@ -656,12 +836,13 @@
       }
     }
 
-    // チャージ貫通レーザー発射（頑丈な壁を1枚貫通・脆い壁は一撃破壊・敵弾を消去）
     function tryFireLaser(p) {
       if (gameState !== 'playing' || !p.alive) return;
       const now = Date.now();
       if (now - p.lastLaserTime < LASER_COOLDOWN_MS) return;
       p.lastLaserTime = now;
+
+      Sound.laser();
 
       const angle = p.turretAngle;
       const dx = Math.cos(angle);
@@ -683,7 +864,6 @@
         curX += dx * step;
         curY += dy * step;
 
-        // 外壁に到達したら終了
         if (
           curX <= WALL_PAD || curX >= canvas.width - WALL_PAD ||
           curY <= WALL_PAD || curY >= canvas.height - WALL_PAD
@@ -691,13 +871,11 @@
           break;
         }
 
-        // 障害物との交差判定
         let insideSolid = null;
         for (const ob of obstacles) {
           if (destroyedObs.has(ob)) continue;
           if (curX >= ob.x && curX <= ob.x + ob.w && curY >= ob.y && curY <= ob.y + ob.h) {
             if (ob.destructible) {
-              // 破壊可能ブロックは一撃破壊して貫通
               damageObstacle(ob, 99);
               destroyedObs.add(ob);
             } else {
@@ -709,14 +887,9 @@
 
         if (insideSolid) {
           if (currentSolidOb !== insideSolid) {
-            // 新しい頑丈な壁に入った
-            if (piercedSolidCount >= 1) {
-              // 2枚目の壁で停止
-              break;
-            }
+            if (piercedSolidCount >= 1) break;
             currentSolidOb = insideSolid;
             piercedSolidCount++;
-            // 貫通スパーク
             for (let k = 0; k < 8; k++) {
               const ang = Math.random() * Math.PI * 2;
               particles.push({
@@ -730,7 +903,6 @@
           currentSolidOb = null;
         }
 
-        // レーザー軌道上の敵弾をかき消す
         for (let bi = bullets.length - 1; bi >= 0; bi--) {
           const b = bullets[bi];
           if (b.ownerId === p.id) continue;
@@ -740,7 +912,6 @@
           }
         }
 
-        // 敵タンクへの命中判定
         for (const target of Object.values(players)) {
           if (!target.alive || target.id === p.id || hitPlayers.has(target.id)) continue;
           if (now < target.invulnUntil) continue;
@@ -751,12 +922,10 @@
         }
       }
 
-      // 破壊されたブロックを配列から除去
       if (destroyedObs.size > 0) {
         obstacles = obstacles.filter(ob => !destroyedObs.has(ob));
       }
 
-      // レーザー残像エフェクト登録
       lasers.push({
         x1: startX, y1: startY,
         x2: curX, y2: curY,
@@ -766,7 +935,6 @@
       shakeTimer = Math.max(shakeTimer, 7);
     }
 
-    // 弾同士の相殺スパーク
     function spawnClashSparks(x, y) {
       explosions.push({ x, y, color: '#ffffff', r: 4, maxR: 22, life: 12, maxLife: 12, big: false });
       for (let i = 0; i < 10; i++) {
@@ -905,6 +1073,7 @@
                 p.lastDashTime = now;
                 p.dashUntil = now + DASH_DURATION_MS;
                 spawnDashParticles(p);
+                Sound.dash();
               }
             }
           }
@@ -935,7 +1104,6 @@
           p.inputX = 0; p.inputY = 0;
         }
 
-        // CPUも時々チャージ貫通レーザーを使う
         if (p.cpuChargeStart > 0) {
           p.chargeRatio = Math.min(1, (now - p.cpuChargeStart) / 1000);
           if (p.chargeRatio >= 1) {
@@ -976,7 +1144,6 @@
           vy /= mag;
         }
 
-        // チャージ中はわずかに移動速度低下（駆け引き要素）
         const chargeSlow = p.chargeRatio > 0.2 ? 0.78 : 1.0;
         const speed = tankSpeed * chargeSlow * (isDashing ? DASH_MULT : 1.0);
         const moved = resolveTankWalls(p.x + vx * speed, p.y + vy * speed, TANK_RADIUS);
@@ -984,7 +1151,6 @@
         p.y = moved.y;
       });
 
-      // タンク同士の押し出し
       for (let i = 0; i < alivePlayers.length; i++) {
         for (let j = i + 1; j < alivePlayers.length; j++) {
           const a = alivePlayers[i];
@@ -1007,7 +1173,6 @@
 
       updateAutoAim(alivePlayers);
 
-      // 弾の移動・壁反射・ブロック破壊
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         const prevX = b.x;
@@ -1016,6 +1181,7 @@
         b.y += b.vy;
 
         let bounced = false;
+        let hitWeakBlock = false;
         let destroy = false;
 
         if (b.x < WALL_PAD + 3) {
@@ -1053,7 +1219,7 @@
             }
 
             if (ob.destructible) {
-              // 破壊可能ブロックにダメージ（3発で破壊）
+              hitWeakBlock = true;
               const broken = damageObstacle(ob, 1);
               if (broken) obstacles.splice(oi, 1);
             }
@@ -1065,6 +1231,7 @@
         if (bounced) {
           if (b.bouncesLeft > 0) {
             b.bouncesLeft--;
+            if (!hitWeakBlock) Sound.bounce();
             for (let k = 0; k < 5; k++) {
               const ang = Math.random() * Math.PI * 2;
               particles.push({
@@ -1098,7 +1265,7 @@
         }
       }
 
-      // 弾同士の相殺（撃ち落とし）判定
+      // 弾同士の相殺判定
       const clashed = new Set();
       for (let i = 0; i < bullets.length; i++) {
         if (clashed.has(i)) continue;
@@ -1111,6 +1278,7 @@
             clashed.add(i);
             clashed.add(j);
             spawnClashSparks((b1.x + b2.x) / 2, (b1.y + b2.y) / 2);
+            Sound.clash();
             break;
           }
         }
@@ -1120,7 +1288,6 @@
         for (const idx of sortedIdx) bullets.splice(idx, 1);
       }
 
-      // レーザー・エフェクト更新
       obstacles.forEach(ob => { if (ob.hitFlash > 0) ob.hitFlash--; });
 
       for (let i = lasers.length - 1; i >= 0; i--) {
@@ -1151,6 +1318,9 @@
     function checkWinCondition() {
       const remaining = Object.values(players).filter(p => p.alive);
       if (Object.keys(players).length >= 2 && remaining.length <= 1) {
+        if (gameState === 'playing') {
+          Sound.win();
+        }
         gameState = 'gameover';
         if (remaining.length === 1) {
           const w = remaining[0];
@@ -1197,7 +1367,6 @@
         ctx.fillRect(ob.x + 5, ob.y + 8, ob.w, ob.h);
 
         if (ob.destructible) {
-          // 破壊可能ブロック（アンバー系＋ダメージでヒビ割れ）
           ctx.fillStyle = '#4a2e16';
           ctx.fillRect(ob.x, ob.y + 4, ob.w, ob.h);
 
@@ -1208,7 +1377,6 @@
           ctx.lineWidth = 2;
           ctx.strokeRect(ob.x + 1, ob.y + 1, ob.w - 2, ob.h - 6);
 
-          // ダメージに応じたヒビ割れ線
           if (ob.hp < ob.maxHp) {
             ctx.strokeStyle = '#1a0e06';
             ctx.lineWidth = 2;
@@ -1224,7 +1392,6 @@
             ctx.stroke();
           }
         } else {
-          // 頑丈な壁（グレー）
           ctx.fillStyle = '#25313a';
           ctx.fillRect(ob.x, ob.y + 4, ob.w, ob.h);
 
@@ -1281,7 +1448,6 @@
       ctx.stroke();
       ctx.globalAlpha = 1.0;
 
-      // チャージゲージリング（Aボタン長押し中）
       if (p.chargeRatio > 0.08) {
         ctx.beginPath();
         ctx.arc(0, 0, TANK_RADIUS + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.chargeRatio);
@@ -1293,7 +1459,6 @@
         ctx.shadowBlur = 0;
       }
 
-      // 1. 車体
       ctx.save();
       ctx.rotate(p.bodyAngle);
       ctx.shadowBlur = isDashing ? 20 : 10;
@@ -1325,7 +1490,6 @@
       ctx.shadowBlur = 0;
       ctx.restore();
 
-      // 2. 砲塔＆砲身
       ctx.save();
       ctx.rotate(p.turretAngle);
       ctx.shadowBlur = 12;
@@ -1336,7 +1500,6 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(18, -2, 4, 4);
 
-      // チャージ中の砲口エネルギー球
       if (p.chargeRatio > 0.1) {
         const orbR = 3 + p.chargeRatio * 7;
         ctx.beginPath();
@@ -1358,7 +1521,6 @@
       ctx.shadowBlur = 0;
       ctx.restore();
 
-      // 番号＆ライフドット
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
@@ -1410,7 +1572,6 @@
         ctx.save();
         ctx.lineCap = 'round';
 
-        // 外側の太い発光ビーム
         ctx.beginPath();
         ctx.moveTo(l.x1, l.y1);
         ctx.lineTo(l.x2, l.y2);
@@ -1421,7 +1582,6 @@
         ctx.shadowColor = l.color;
         ctx.stroke();
 
-        // 中央の白熱コア
         ctx.beginPath();
         ctx.moveTo(l.x1, l.y1);
         ctx.lineTo(l.x2, l.y2);
