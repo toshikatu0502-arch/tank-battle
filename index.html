@@ -69,7 +69,7 @@
 </head>
 <body>
   <div id="sidebar">
-    <h3 style="margin: 0 0 2px 0; font-size: 14px; color: #64d2ff;">TANK BATTLE（人数無制限）</h3>
+    <h3 style="margin: 0 0 2px 0; font-size: 14px; color: #64d2ff;">TANK BATTLE（オート照準）</h3>
     <div id="qrcode"></div>
     <p id="status" style="font-size: 10px; color: #7f97ad; margin: 2px 0;">ID発行中...</p>
 
@@ -135,7 +135,6 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
-    // 鮮やかなプリセットカラー（16人目以降は黄金角で自動生成）
     const presetColors = [
       '#FF5E57', '#5AC8FA', '#2ECC71', '#FFD32A', '#C56CF0',
       '#FF9F1A', '#00D8D6', '#FF3838', '#7BED9F', '#70A1FF',
@@ -147,7 +146,6 @@
       return `hsl(${hue}, 90%, 62%)`;
     }
 
-    // ゲーム設定（ゆっくりめの初期値）
     let initialLife = 3;
     let maxBounces = 2;
     let tankSpeed = 2.0;
@@ -169,13 +167,12 @@
     let obstacles = [];
 
     let autoCpuAdded = false;
-    let gameState = 'waiting'; // waiting, playing, gameover
+    let gameState = 'waiting';
     let winnerText = '';
     let matchStartTime = 0;
     let matchElapsedMs = 0;
     let shakeTimer = 0;
 
-    // フィールド余白
     const WALL_PAD = 24;
 
     function resizeCanvas() {
@@ -191,7 +188,6 @@
     }
     window.addEventListener('resize', resizeCanvas);
 
-    // マップ障害物生成
     function buildObstacles() {
       const w = canvas.width;
       const h = canvas.height;
@@ -301,6 +297,7 @@
     function createPlayerObj(id, conn, isCpu) {
       const num = getNextAvailableNum();
       const pos = findSafeSpawn(id);
+      const initAngle = Math.random() * Math.PI * 2;
       return {
         id,
         conn,
@@ -309,7 +306,9 @@
         color: getPlayerColor(num),
         x: pos.x,
         y: pos.y,
-        angle: Math.random() * Math.PI * 2,
+        bodyAngle: initAngle,
+        turretAngle: initAngle,
+        targetId: null,
         inputX: 0,
         inputY: 0,
         firing: false,
@@ -364,7 +363,6 @@
       const s = parseFloat(document.getElementById('bullet-speed-input').value);
       if (!isNaN(s) && s >= 2) {
         bulletSpeed = Math.max(2, Math.min(20, s));
-        // すでに飛んでいる弾の速度も即座に反映
         bullets.forEach(b => {
           const cur = Math.hypot(b.vx, b.vy);
           if (cur > 0) {
@@ -409,7 +407,9 @@
         const pos = findSafeSpawn(p.id);
         p.x = pos.x;
         p.y = pos.y;
-        p.angle = Math.atan2(canvas.height / 2 - p.y, canvas.width / 2 - p.x);
+        const centerAng = Math.atan2(canvas.height / 2 - p.y, canvas.width / 2 - p.x);
+        p.bodyAngle = centerAng;
+        p.turretAngle = centerAng;
         if (p.conn && p.conn.open) {
           p.conn.send({ type: 'reset', life: p.life });
         }
@@ -463,7 +463,7 @@
           pl.inputY = Math.max(-1, Math.min(1, data.vy || 0));
           pl.firing = !!data.firing;
           if (Math.hypot(pl.inputX, pl.inputY) > 0.12) {
-            pl.angle = Math.atan2(pl.inputY, pl.inputX);
+            pl.bodyAngle = Math.atan2(pl.inputY, pl.inputX);
           }
         } else if (data.type === 'fire') {
           tryFire(pl);
@@ -511,6 +511,31 @@
       });
     }
 
+    // 直線距離が最も近い敵を探して砲塔を自動で合わせる
+    function updateAutoAim(alivePlayers) {
+      alivePlayers.forEach(p => {
+        let nearest = null;
+        let minDist = Infinity;
+
+        for (const other of alivePlayers) {
+          if (other.id === p.id) continue;
+          const dist = Math.hypot(other.x - p.x, other.y - p.y);
+          if (dist < minDist) {
+            minDist = dist;
+            nearest = other;
+          }
+        }
+
+        if (nearest) {
+          p.targetId = nearest.id;
+          p.turretAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+        } else {
+          p.targetId = null;
+          p.turretAngle = p.bodyAngle;
+        }
+      });
+    }
+
     function tryFire(p) {
       if (gameState !== 'playing' || !p.alive) return;
       const now = Date.now();
@@ -520,24 +545,25 @@
       if (myBullets >= MAX_ACTIVE_BULLETS_PER_PLAYER) return;
 
       p.lastFireTime = now;
+      const shootAngle = p.turretAngle;
       const muzzleDist = TANK_RADIUS + 8;
-      const bx = p.x + Math.cos(p.angle) * muzzleDist;
-      const by = p.y + Math.sin(p.angle) * muzzleDist;
+      const bx = p.x + Math.cos(shootAngle) * muzzleDist;
+      const by = p.y + Math.sin(shootAngle) * muzzleDist;
 
       bullets.push({
         ownerId: p.id,
         color: p.color,
         x: bx,
         y: by,
-        vx: Math.cos(p.angle) * bulletSpeed,
-        vy: Math.sin(p.angle) * bulletSpeed,
+        vx: Math.cos(shootAngle) * bulletSpeed,
+        vy: Math.sin(shootAngle) * bulletSpeed,
         bouncesLeft: maxBounces,
         trail: [{ x: bx, y: by }],
         bornAt: now
       });
 
       for (let i = 0; i < 4; i++) {
-        const ang = p.angle + (Math.random() - 0.5) * 0.7;
+        const ang = shootAngle + (Math.random() - 0.5) * 0.7;
         const spd = 2 + Math.random() * 2.5;
         particles.push({
           x: bx, y: by,
@@ -549,7 +575,7 @@
 
     function spawnDashParticles(p) {
       for (let i = 0; i < 10; i++) {
-        const ang = p.angle + Math.PI + (Math.random() - 0.5) * 1.1;
+        const ang = p.bodyAngle + Math.PI + (Math.random() - 0.5) * 1.1;
         const spd = 1.5 + Math.random() * 3;
         particles.push({
           x: p.x, y: p.y,
@@ -696,21 +722,12 @@
         if (mag > 0.01) {
           p.inputX = moveX / mag;
           p.inputY = moveY / mag;
+          p.bodyAngle = Math.atan2(p.inputY, p.inputX);
         } else {
           p.inputX = 0; p.inputY = 0;
         }
 
-        const leadTime = Math.min(20, minDist / bulletSpeed);
-        const aimX = target.x + (target.inputX || 0) * tankSpeed * leadTime * 0.4;
-        const aimY = target.y + (target.inputY || 0) * tankSpeed * leadTime * 0.4;
-        const desiredAngle = Math.atan2(aimY - p.y, aimX - p.x);
-
-        let diff = desiredAngle - p.angle;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        p.angle += Math.max(-0.11, Math.min(0.11, diff));
-
-        if (Math.abs(diff) < 0.28 && Math.random() < 0.06) {
+        if (Math.random() < 0.045) {
           tryFire(p);
         }
       });
@@ -732,8 +749,8 @@
         const mag = Math.hypot(vx, vy);
 
         if (isDashing && mag < 0.15) {
-          vx = Math.cos(p.angle);
-          vy = Math.sin(p.angle);
+          vx = Math.cos(p.bodyAngle);
+          vy = Math.sin(p.bodyAngle);
         } else if (mag > 1) {
           vx /= mag;
           vy /= mag;
@@ -743,12 +760,9 @@
         const moved = resolveTankWalls(p.x + vx * speed, p.y + vy * speed, TANK_RADIUS);
         p.x = moved.x;
         p.y = moved.y;
-
-        if (!p.isCpu && p.firing) {
-          tryFire(p);
-        }
       });
 
+      // タンク同士の押し出し
       for (let i = 0; i < alivePlayers.length; i++) {
         for (let j = i + 1; j < alivePlayers.length; j++) {
           const a = alivePlayers[i];
@@ -768,6 +782,16 @@
           }
         }
       }
+
+      // 移動反映後に、最も直線距離の近い敵へ自動照準を合わせる
+      updateAutoAim(alivePlayers);
+
+      // 押しっぱなし連射
+      alivePlayers.forEach(p => {
+        if (!p.isCpu && p.firing) {
+          tryFire(p);
+        }
+      });
 
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
@@ -965,6 +989,36 @@
       });
     }
 
+    // オート照準のロックオン線＆ターゲットレティクル描画
+    function drawAimReticles(alivePlayers) {
+      alivePlayers.forEach(p => {
+        if (!p.targetId) return;
+        const target = players[p.targetId];
+        if (!target || !target.alive) return;
+
+        // 薄いレーザー照準線
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(target.x, target.y);
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = 0.14;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // ターゲット側のロックオンマーカー
+        ctx.beginPath();
+        ctx.arc(target.x, target.y, TANK_RADIUS + 8, 0, Math.PI * 2);
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
     function drawTank(p, now) {
       const isInvuln = now < p.invulnUntil;
       if (isInvuln && Math.floor(now / 70) % 2 === 0) return;
@@ -974,6 +1028,7 @@
       ctx.save();
       ctx.translate(p.x, p.y);
 
+      // 外周リング
       ctx.beginPath();
       ctx.arc(0, 0, TANK_RADIUS + 4, 0, Math.PI * 2);
       ctx.strokeStyle = isDashing ? '#ffffff' : p.color;
@@ -982,10 +1037,10 @@
       ctx.stroke();
       ctx.globalAlpha = 1.0;
 
+      // 1. 車体（移動方向 bodyAngle に回転）
       ctx.save();
-      ctx.rotate(p.angle);
-
-      ctx.shadowBlur = isDashing ? 20 : 12;
+      ctx.rotate(p.bodyAngle);
+      ctx.shadowBlur = isDashing ? 20 : 10;
       ctx.shadowColor = p.color;
 
       ctx.fillStyle = '#18222b';
@@ -1003,6 +1058,24 @@
       ctx.fill();
       ctx.stroke();
 
+      // 車体の進行方向インジケーター（小さな三角）
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(5, -3.5);
+      ctx.lineTo(5, 3.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.restore();
+
+      // 2. 砲塔＆砲身（最寄りターゲット方向 turretAngle に回転）
+      ctx.save();
+      ctx.rotate(p.turretAngle);
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = p.color;
+
       ctx.fillStyle = p.color;
       ctx.fillRect(4, -3, 18, 6);
       ctx.fillStyle = '#ffffff';
@@ -1012,10 +1085,14 @@
       ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
       ctx.fillStyle = p.color;
       ctx.fill();
+      ctx.strokeStyle = '#0d141b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
       ctx.shadowBlur = 0;
       ctx.restore();
 
+      // プレイヤー番号＆ライフ
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
@@ -1097,6 +1174,7 @@
     function loop() {
       updatePhysics();
       const now = Date.now();
+      const alivePlayers = Object.values(players).filter(p => p.alive);
       document.getElementById('timer-display').innerText = formatTime(matchElapsedMs);
 
       ctx.save();
@@ -1109,8 +1187,9 @@
 
       drawGrid();
       drawObstacles();
+      drawAimReticles(alivePlayers);
       drawBullets();
-      Object.values(players).filter(p => p.alive).forEach(p => drawTank(p, now));
+      alivePlayers.forEach(p => drawTank(p, now));
       drawEffects();
       ctx.restore();
 
