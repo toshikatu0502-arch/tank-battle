@@ -25,6 +25,15 @@
     }
     #info { font-size: 15px; font-weight: bold; letter-spacing: 1px; }
     #life-info { font-size: 14px; font-weight: bold; color: #ff5e57; margin-left: 12px; }
+    #weapon-info {
+      font-size: 12px; font-weight: bold; color: #ffd32a; margin-left: 12px;
+      background: rgba(255, 211, 42, 0.15); border: 1px solid #7d6608;
+      border-radius: 4px; padding: 1px 6px;
+      /* 重ね装備で武器名が長くなってもレイアウトが崩れないように省略表示 */
+      display: inline-block; max-width: 42vw; vertical-align: middle;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #weapon-info:empty { display: none; }
     #fs-btn {
       padding: 4px 12px; background: #0d141b; color: #9fb3c8;
       border: 1px solid #4a6378; border-radius: 4px;
@@ -45,7 +54,7 @@
   <div id="rotate-notice">
     <div style="font-size: 40px; margin-bottom: 12px;">📱↻</div>
     <div style="font-size: 18px; font-weight: bold;">スマホを横向きにしてください</div>
-    <div style="font-size: 13px; color: #9fb3c8; margin-top: 6px;">左手：移動 ／ 右手：FIRE（長押しで貫通レーザー）・DASH</div>
+    <div style="font-size: 13px; color: #9fb3c8; margin-top: 6px;">左手：移動＆照準 ／ 右手：FIRE・DASH</div>
   </div>
 
   <div id="gamepad-frame">
@@ -53,6 +62,7 @@
       <div>
         <span id="info">CONNECTING...</span>
         <span id="life-info"></span>
+        <span id="weapon-info"></span>
       </div>
       <button id="fs-btn" onclick="enterFullscreen()">FULL SCREEN</button>
     </div>
@@ -64,12 +74,14 @@
     const hostId = urlParams.get('host');
     const infoEl = document.getElementById('info');
     const lifeEl = document.getElementById('life-info');
+    const weaponEl = document.getElementById('weapon-info');
     const fsBtn = document.getElementById('fs-btn');
     const canvas = document.getElementById('padCanvas');
     const ctx = canvas.getContext('2d');
 
     let playerColor = '#5AC8FA';
     let isDead = false;
+    let respawnAtMs = 0;
     let damageFlash = 0;
     let dashFlash = 0;
     let conn = null;
@@ -86,22 +98,14 @@
     let vecX = 0;
     let vecY = 0;
 
-    // 右側：B（DASH） / A（FIRE＆長押しLASER）
+    // 右側：B（DASH） / A（FIRE）ボタン
     const buttons = [
       { id: 'B', label: 'B', sub: 'DASH', x: 0, y: 0, r: 36, pressed: false, touchId: null },
-      { id: 'A', label: 'A', sub: 'FIRE', x: 0, y: 0, r: 44, pressed: false, touchId: null }
+      { id: 'A', label: 'A', sub: 'FIRE', x: 0, y: 0, r: 42, pressed: false, touchId: null }
     ];
 
     const DASH_COOLDOWN_MS = 1600;
-    const CHARGE_TIME_MS = 1000;
     let lastDashTime = 0;
-    let chargeStartTime = 0;
-    let chargeReadyNotified = false;
-
-    function getCurrentChargeRatio() {
-      if (!buttons[1].pressed || chargeStartTime === 0) return 0;
-      return Math.min(1, (Date.now() - chargeStartTime) / CHARGE_TIME_MS);
-    }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
@@ -129,21 +133,22 @@
         stickKnobY = stickOriginY;
       }
 
+      // 右側ボタン配置
       const rightW = w - splitX;
       const baseR = Math.min(rightW * 0.19, h * 0.21);
       const rightCX = splitX + rightW * 0.5;
       const rightCY = h * 0.52;
-      const spacing = baseR * 2.45;
+      const spacing = baseR * 2.4;
 
       // B: DASH（左下）
       buttons[0].x = rightCX - spacing * 0.5;
       buttons[0].y = rightCY + baseR * 0.35;
       buttons[0].r = baseR * 0.9;
 
-      // A: FIRE / LASER（右上）
+      // A: FIRE（右上・やや大きめ）
       buttons[1].x = rightCX + spacing * 0.5;
       buttons[1].y = rightCY - baseR * 0.25;
-      buttons[1].r = baseR * 1.1;
+      buttons[1].r = baseR * 1.08;
     }
     window.addEventListener('resize', resize);
     resize();
@@ -175,12 +180,6 @@
       const dashRatio = Math.min(1, (now - lastDashTime) / DASH_COOLDOWN_MS);
       const dashReady = dashRatio >= 1;
 
-      const chargeRatio = getCurrentChargeRatio();
-      if (chargeRatio >= 1 && !chargeReadyNotified) {
-        chargeReadyNotified = true;
-        if (navigator.vibrate) navigator.vibrate(35);
-      }
-
       // --- 左側：スティックエリア ---
       ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
       ctx.beginPath();
@@ -190,12 +189,14 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
+      // スティックベース円
       ctx.beginPath();
       ctx.arc(stickOriginX, stickOriginY, stickMaxR, 0, Math.PI * 2);
       ctx.strokeStyle = stickActive ? playerColor : 'rgba(255, 255, 255, 0.18)';
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
+      // ガイドライン（中心→ノブ）
       if (stickActive) {
         ctx.beginPath();
         ctx.moveTo(stickOriginX, stickOriginY);
@@ -205,6 +206,7 @@
         ctx.stroke();
       }
 
+      // ノブ本体
       ctx.beginPath();
       ctx.arc(stickKnobX, stickKnobY, 24, 0, Math.PI * 2);
       ctx.fillStyle = stickActive ? playerColor : 'rgba(255, 255, 255, 0.18)';
@@ -222,22 +224,21 @@
         ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('MOVE', stickZone.x + stickZone.w / 2, stickZone.y + stickZone.h - 14);
+        ctx.fillText('MOVE & AIM', stickZone.x + stickZone.w / 2, stickZone.y + stickZone.h - 14);
       }
 
-      // --- 右側：B (DASH) / A (FIRE & CHARGE LASER) ボタン ---
+      // --- 右側：B (DASH) / A (FIRE) ボタン ---
       buttons.forEach(btn => {
         const isFire = btn.id === 'A';
-        const isChargeFull = isFire && chargeRatio >= 1;
-        const activeColor = isChargeFull ? '#ffd32a' : (isFire ? '#ff5e57' : '#5ac8fa');
-        const baseFill = isChargeFull
-          ? '#ff9f1a'
-          : (btn.pressed ? activeColor : (btn.id === 'B' && !dashReady ? '#1e2c38' : '#243544'));
+        const activeColor = isFire ? '#ff5e57' : '#5ac8fa';
+        const baseFill = btn.pressed
+          ? activeColor
+          : (btn.id === 'B' && !dashReady ? '#1e2c38' : '#243544');
 
         ctx.beginPath();
         ctx.arc(btn.x, btn.y, btn.r, 0, Math.PI * 2);
         ctx.fillStyle = baseFill;
-        ctx.shadowBlur = isChargeFull ? 26 : (btn.pressed ? 18 : 6);
+        ctx.shadowBlur = btn.pressed ? 18 : 6;
         ctx.shadowColor = activeColor;
         ctx.fill();
         ctx.shadowBlur = 0;
@@ -255,29 +256,14 @@
           ctx.stroke();
         }
 
-        // Aボタン：レーザーチャージ進捗リング
-        if (isFire && chargeRatio > 0.05) {
-          ctx.beginPath();
-          ctx.arc(btn.x, btn.y, btn.r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * chargeRatio);
-          ctx.strokeStyle = isChargeFull ? '#ffffff' : '#ffd32a';
-          ctx.lineWidth = 4.5;
-          ctx.stroke();
-        }
-
         ctx.fillStyle = '#ffffff';
-        ctx.font = `bold ${isFire ? 15 : 13}px sans-serif`;
+        ctx.font = `bold ${isFire ? 16 : 13}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        if (isFire) {
-          ctx.fillText(isChargeFull ? 'LASER!' : 'FIRE', btn.x, btn.y - 6);
-          ctx.font = 'bold 9px sans-serif';
-          ctx.fillStyle = 'rgba(255,255,255,0.75)';
-          ctx.fillText(isChargeFull ? 'RELEASE' : 'HOLD:LASER', btn.x, btn.y + 10);
-        } else {
-          ctx.fillText(btn.sub, btn.x, btn.y);
-        }
+        ctx.fillText(btn.sub, btn.x, btn.y);
       });
 
+      // 撃破時オーバーレイ
       if (isDead) {
         ctx.fillStyle = 'rgba(11, 17, 23, 0.78)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -285,10 +271,14 @@
         ctx.font = 'bold 26px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('DESTROYED', canvas.width / 2, canvas.height / 2 - 10);
+        ctx.fillText('DESTROYED', canvas.width / 2, canvas.height / 2 - 22);
+        const remainSec = respawnAtMs ? Math.max(0, Math.ceil((respawnAtMs - Date.now()) / 1000)) : 0;
+        ctx.fillStyle = '#7bed9f';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(remainSec > 0 ? `もうすぐ復活… ${remainSec}` : '復活処理中...', canvas.width / 2, canvas.height / 2 + 6);
         ctx.fillStyle = '#9fb3c8';
         ctx.font = '13px sans-serif';
-        ctx.fillText('次のバトルをお待ちください', canvas.width / 2, canvas.height / 2 + 20);
+        ctx.fillText('PCの画面で戦況を確認!', canvas.width / 2, canvas.height / 2 + 32);
       }
 
       if (dashFlash > 0) dashFlash--;
@@ -296,14 +286,14 @@
     }
     draw();
 
-    // 移動入力とチャージ進捗を定期送信
+    // 入力状態を定期送信（押しっぱなし移動・連射を安定化）
     setInterval(() => {
       if (conn && conn.open && !isDead) {
         conn.send({
           type: 'state',
           vx: vecX,
           vy: vecY,
-          chargeRatio: getCurrentChargeRatio()
+          firing: buttons[1].pressed
         });
       }
     }, 33);
@@ -326,6 +316,12 @@
           } else if (data.type === 'reset') {
             isDead = false;
             lifeEl.innerText = '♥'.repeat(data.life || 3);
+            weaponEl.innerText = '';
+          } else if (data.type === 'weapon') {
+            weaponEl.innerText = data.w ? '⚡' + data.w : '';
+            if (data.w && navigator.vibrate) navigator.vibrate([40, 30, 40]);
+          } else if (data.type === 'pickup') {
+            if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
           } else if (data.type === 'hit') {
             if (navigator.vibrate) navigator.vibrate(25);
           } else if (data.type === 'damage') {
@@ -334,10 +330,15 @@
             if (navigator.vibrate) navigator.vibrate([70, 30, 70]);
           } else if (data.type === 'dead') {
             isDead = true;
+            respawnAtMs = data.respawnAt || 0;
             lifeEl.innerText = 'OUT';
             vecX = 0; vecY = 0;
-            chargeStartTime = 0;
             if (navigator.vibrate) navigator.vibrate([120, 40, 200]);
+          } else if (data.type === 'respawn') {
+            isDead = false;
+            respawnAtMs = 0;
+            lifeEl.innerText = '♥'.repeat(data.life || 3);
+            if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
           }
         });
       });
@@ -370,6 +371,7 @@
         const tx = t.clientX - rect.left;
         const ty = t.clientY - rect.top;
 
+        // 1. 右側ボタン判定
         let hitBtn = false;
         for (const btn of buttons) {
           if (btn.touchId === null && Math.hypot(tx - btn.x, ty - btn.y) <= btn.r + 16) {
@@ -378,10 +380,7 @@
             hitBtn = true;
 
             if (btn.id === 'A') {
-              // 押した瞬間に通常弾を1発発射＋チャージ開始
-              chargeStartTime = Date.now();
-              chargeReadyNotified = false;
-              if (navigator.vibrate) navigator.vibrate(15);
+              if (navigator.vibrate) navigator.vibrate(18);
               if (conn && conn.open) conn.send({ type: 'fire' });
             } else if (btn.id === 'B') {
               const now = Date.now();
@@ -397,6 +396,7 @@
         }
         if (hitBtn) continue;
 
+        // 2. 左側スティック判定（触った位置を中心に展開）
         if (!stickActive && tx <= stickZone.x + stickZone.w + 20) {
           stickActive = true;
           stickTouchId = t.identifier;
@@ -434,15 +434,6 @@
         }
         for (const btn of buttons) {
           if (btn.touchId === t.identifier) {
-            if (btn.id === 'A') {
-              const ratio = getCurrentChargeRatio();
-              if (ratio >= 1 && conn && conn.open && !isDead) {
-                if (navigator.vibrate) navigator.vibrate(60);
-                conn.send({ type: 'charge_fire' });
-              }
-              chargeStartTime = 0;
-              chargeReadyNotified = false;
-            }
             btn.pressed = false;
             btn.touchId = null;
           }
