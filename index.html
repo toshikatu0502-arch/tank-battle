@@ -397,6 +397,7 @@
       return {
         id,
         conn,
+        face: null,          // スマホから受信した顔写真（Image オブジェクト）
         isCpu,
         num,
         color: getPlayerColor(num),
@@ -578,7 +579,16 @@
 
       conn.on('data', (data) => {
         const pl = players[conn.peer];
-        if (!pl || !pl.alive) return;
+        if (!pl) return;
+
+        if (data.type === 'face') {
+          // 顔写真受信（撃破・復活中にも関係なく受け取る）
+          const img = new Image();
+          img.onload = () => { pl.face = img; };
+          img.src = data.data;
+          return;
+        }
+        if (!pl.alive) return;
 
         if (data.type === 'state') {
           pl.inputX = Math.max(-1, Math.min(1, data.vx || 0));
@@ -1364,13 +1374,22 @@
           moveY += Math.sin(a) * 1.4;
         }
 
-        // 安全圏への引き寄せ（圏外の壁を避ける）
+        // 安全圏の制御：圏内は自由行動（人間プレイヤーと同じ）、
+        // 圏外に出たときだけ中心方面へ引き返す（圏外ダメージを回避するため）
         if (zone) {
-          const m = 40;
-          if (p.x < zone.x + m) moveX += 1.5;
-          if (p.x > zone.x + zone.w - m) moveX -= 1.5;
-          if (p.y < zone.y + m) moveY += 1.5;
-          if (p.y > zone.y + zone.h - m) moveY -= 1.5;
+          const tol = 12; // 境界近辺での引き返しの震動防止のための許容幅
+          const outX = p.x < zone.x - tol || p.x > zone.x + zone.w + tol;
+          const outY = p.y < zone.y - tol || p.y > zone.y + zone.h + tol;
+          if (outX || outY) {
+            // 追跡中の敵も圏外にいる場合は引き返しを弱め、圏外での追撃を許す
+            const tgtOut = target.x < zone.x || target.x > zone.x + zone.w ||
+                           target.y < zone.y || target.y > zone.y + zone.h;
+            const pull = tgtOut ? 0.8 : 1.5;
+            const zcx = zone.x + zone.w / 2, zcy = zone.y + zone.h / 2;
+            const za = Math.atan2(zcy - p.y, zcx - p.x);
+            moveX += Math.cos(za) * pull;
+            moveY += Math.sin(za) * pull;
+          }
         }
 
         const mag = Math.hypot(moveX, moveY);
@@ -2020,6 +2039,30 @@
         ctx.arc(startX + h * dotGap, TANK_RADIUS + 11, 2.2, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
+      }
+
+      // 顔写真（タンクの右上に円形表示。誰がどのタンンを操っているか一目で分かる）
+      if (p.face && p.face.complete && p.face.naturalWidth > 0) {
+        const fr = 9;
+        const fx = TANK_RADIUS + 4;
+        const fy = -TANK_RADIUS - 4;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        // cover方式：縦横比を保ったまま中央を切り抜いて円いっぱいに描く
+        const scale = Math.max((fr * 2) / p.face.naturalWidth, (fr * 2) / p.face.naturalHeight);
+        const dw = p.face.naturalWidth * scale;
+        const dh = p.face.naturalHeight * scale;
+        ctx.drawImage(p.face, fx - dw / 2, fy - dh / 2, dw, dh);
+        ctx.restore();
+        // 枠リング（プレイヤー色で背景から浮かせる）
+        ctx.beginPath();
+        ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
       }
 
       ctx.restore();
