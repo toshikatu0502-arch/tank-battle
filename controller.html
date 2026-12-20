@@ -19,7 +19,7 @@
       display: flex; flex-direction: column; position: relative;
     }
     #top-bar {
-      height: 36px; background: #182532; border-bottom: 2px solid #364958;
+      height: 52px; background: #182532; border-bottom: 2px solid #364958;
       display: flex; justify-content: space-between; align-items: center;
       padding: 0 16px; z-index: 10;
     }
@@ -41,13 +41,18 @@
     }
     #top-right { display: flex; align-items: center; gap: 8px; }
     #face-btn {
-      width: 34px; height: 26px; padding: 0;
-      background: #0d141b; color: #9fb3c8;
-      border: 1px solid #4a6378; border-radius: 4px;
-      font-size: 14px; line-height: 1; cursor: pointer;
-      background-size: cover; background-position: center;
+      height: 40px; padding: 0 12px;
+      background: #1d3a52; color: #fff;
+      border: 2px solid #5AC8FA; border-radius: 8px;
+      font-size: 15px; font-weight: bold; cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
     }
-    #face-btn.has-face { font-size: 0; color: transparent; }
+    #face-thumb {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: #0d141b center/cover no-repeat;
+      border: 1px solid #4a6378;
+      display: none;
+    }
     canvas { flex: 1; width: 100%; height: 100%; display: block; }
     #rotate-notice {
       display: none; position: fixed; inset: 0; background: rgba(11, 17, 23, 0.96);
@@ -74,7 +79,9 @@
         <span id="weapon-info"></span>
       </div>
       <div id="top-right">
-        <button id="face-btn" title="カメラで顔写真を登録">📷</button>
+        <button id="face-btn" title="カメラで顔写真を登録">
+          <span id="face-thumb"></span><span id="face-label">📷 顔写真</span>
+        </button>
         <input type="file" id="face-input" accept="image/*" capture="user" style="display:none">
         <button id="fs-btn" onclick="enterFullscreen()">FULL SCREEN</button>
       </div>
@@ -327,9 +334,11 @@
           c.drawImage(img, sx, sy, side, side, 0, 0, size, size);
           pendingFaceData = cv.toDataURL('image/jpeg', 0.75); // 数KB程度に圧縮
           sendFace();
-          // ボタンに写真プレビューを表示（再撮影でいつでも差し替え可）
-          faceBtn.style.backgroundImage = `url(${pendingFaceData})`;
-          faceBtn.classList.add('has-face');
+          // ボタンに円形プレビューを表示（再タップでいつでも差し替え可）
+          const thumb = document.getElementById('face-thumb');
+          thumb.style.backgroundImage = `url(${pendingFaceData})`;
+          thumb.style.display = 'block';
+          document.getElementById('face-label').innerText = '📷 差替';
           faceBtn.title = '顔写真（タップで再撮影）';
         };
         img.onerror = () => { infoEl.innerText = 'FACE ERROR'; };
