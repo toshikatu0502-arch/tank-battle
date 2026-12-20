@@ -39,6 +39,15 @@
       border: 1px solid #4a6378; border-radius: 4px;
       font-size: 11px; font-weight: bold; cursor: pointer;
     }
+    #top-right { display: flex; align-items: center; gap: 8px; }
+    #face-btn {
+      width: 34px; height: 26px; padding: 0;
+      background: #0d141b; color: #9fb3c8;
+      border: 1px solid #4a6378; border-radius: 4px;
+      font-size: 14px; line-height: 1; cursor: pointer;
+      background-size: cover; background-position: center;
+    }
+    #face-btn.has-face { font-size: 0; color: transparent; }
     canvas { flex: 1; width: 100%; height: 100%; display: block; }
     #rotate-notice {
       display: none; position: fixed; inset: 0; background: rgba(11, 17, 23, 0.96);
@@ -64,7 +73,11 @@
         <span id="life-info"></span>
         <span id="weapon-info"></span>
       </div>
-      <button id="fs-btn" onclick="enterFullscreen()">FULL SCREEN</button>
+      <div id="top-right">
+        <button id="face-btn" title="カメラで顔写真を登録">📷</button>
+        <input type="file" id="face-input" accept="image/*" capture="user" style="display:none">
+        <button id="fs-btn" onclick="enterFullscreen()">FULL SCREEN</button>
+      </div>
     </div>
     <canvas id="padCanvas"></canvas>
   </div>
@@ -286,6 +299,51 @@
     }
     draw();
 
+    // ===== 顔写真（capture付きファイル選択方式） =====
+    // 「撮影」または「ライブラリから選択」→ 64×64 JPEG に縮小して
+    // 既存のPeerJSデータチャネルでホスト（PC画面）へ送信する
+    const faceBtn = document.getElementById('face-btn');
+    const faceInput = document.getElementById('face-input');
+    let pendingFaceData = null; // 接続確定前の撮影に備えた保持用
+
+    faceBtn.addEventListener('click', () => faceInput.click());
+    faceInput.addEventListener('change', () => {
+      const file = faceInput.files && faceInput.files[0];
+      faceInput.value = ''; // 同じファイルを再選択しても change が発火するように
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 64;
+          const cv = document.createElement('canvas');
+          cv.width = size;
+          cv.height = size;
+          const c = cv.getContext('2d');
+          // 正方形の中央を切り抜いて（cover方式）64×64に縮小
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          c.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          pendingFaceData = cv.toDataURL('image/jpeg', 0.75); // 数KB程度に圧縮
+          sendFace();
+          // ボタンに写真プレビューを表示（再撮影でいつでも差し替え可）
+          faceBtn.style.backgroundImage = `url(${pendingFaceData})`;
+          faceBtn.classList.add('has-face');
+          faceBtn.title = '顔写真（タップで再撮影）';
+        };
+        img.onerror = () => { infoEl.innerText = 'FACE ERROR'; };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function sendFace() {
+      if (conn && conn.open && pendingFaceData) {
+        conn.send({ type: 'face', data: pendingFaceData });
+      }
+    }
+
     // 入力状態を定期送信（押しっぱなし移動・連射を安定化）
     setInterval(() => {
       if (conn && conn.open && !isDead) {
@@ -305,7 +363,10 @@
       const peer = new Peer();
       peer.on('open', () => {
         conn = peer.connect(hostId);
-        conn.on('open', () => { infoEl.innerText = 'READY!'; });
+        conn.on('open', () => {
+          infoEl.innerText = 'READY!';
+          sendFace(); // 接続前に撮影済みなら、確定後に送る
+        });
         conn.on('data', (data) => {
           if (data.type === 'init') {
             playerColor = data.color;
