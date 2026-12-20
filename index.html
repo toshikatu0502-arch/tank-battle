@@ -1936,6 +1936,8 @@
       if (isInvuln && Math.floor(now / 70) % 2 === 0) return;
 
       const isDashing = now < p.dashUntil;
+      // 顔写真が登録済みの人間プレイヤーはタンクの代わりに円形顔写真を表示（COMは従来通りタンク）
+      const hasFace = p.face && p.face.complete && p.face.naturalWidth > 0;
 
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -1963,19 +1965,34 @@
         ctx.globalAlpha = 1.0;
       }
 
-      // 回転（ドット絵スプライト）
-      ctx.save();
-      ctx.rotate(p.angle);
+      if (hasFace) {
+        // 円の中に顔写真（cover方式で歪みなく円いっぱいに）
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, TANK_RADIUS, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        const fr = TANK_RADIUS;
+        const scale = Math.max((fr * 2) / p.face.naturalWidth, (fr * 2) / p.face.naturalHeight);
+        const dw = p.face.naturalWidth * scale;
+        const dh = p.face.naturalHeight * scale;
+        ctx.drawImage(p.face, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      } else {
+        // 回転（ドット絵スプライト）
+        ctx.save();
+        ctx.rotate(p.angle);
 
-      // ネオン発光
-      ctx.shadowBlur = isDashing ? 20 : 12;
-      ctx.shadowColor = p.color;
-      ctx.imageSmoothingEnabled = false;
-      const spr = getTankSprite(p.color);
-      ctx.drawImage(spr, -spr.width / 2, -spr.height / 2);
-      ctx.imageSmoothingEnabled = true;
-      ctx.shadowBlur = 0;
-      ctx.restore();
+        // ネオン発光
+        ctx.shadowBlur = isDashing ? 20 : 12;
+        ctx.shadowColor = p.color;
+        ctx.imageSmoothingEnabled = false;
+        const spr = getTankSprite(p.color);
+        ctx.drawImage(spr, -spr.width / 2, -spr.height / 2);
+        ctx.imageSmoothingEnabled = true;
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      }
 
       // プレイヤー番号＆キル数バッジ（常時表示）
       ctx.fillStyle = '#fff';
@@ -2039,30 +2056,6 @@
         ctx.arc(startX + h * dotGap, TANK_RADIUS + 11, 2.2, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
-      }
-
-      // 顔写真（タンクの右上に円形表示。誰がどのタンンを操っているか一目で分かる）
-      if (p.face && p.face.complete && p.face.naturalWidth > 0) {
-        const fr = 9;
-        const fx = TANK_RADIUS + 4;
-        const fy = -TANK_RADIUS - 4;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(fx, fy, fr, 0, Math.PI * 2);
-        ctx.closePath();
-        ctx.clip();
-        // cover方式：縦横比を保ったまま中央を切り抜いて円いっぱいに描く
-        const scale = Math.max((fr * 2) / p.face.naturalWidth, (fr * 2) / p.face.naturalHeight);
-        const dw = p.face.naturalWidth * scale;
-        const dh = p.face.naturalHeight * scale;
-        ctx.drawImage(p.face, fx - dw / 2, fy - dh / 2, dw, dh);
-        ctx.restore();
-        // 枠リング（プレイヤー色で背景から浮かせる）
-        ctx.beginPath();
-        ctx.arc(fx, fy, fr, 0, Math.PI * 2);
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
       }
 
       ctx.restore();
